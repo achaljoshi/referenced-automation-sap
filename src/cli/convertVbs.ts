@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { csvUtils } from '@automation/referenced-automation-utils';
-import { convertToPageObjects, convertVbs, decodeRecording, hasAssertion, type ParamRule } from '../vbs';
+import { convertToPageObjects, convertVbsToFeature, decodeRecording, hasAssertion, type ParamRule } from '../vbs';
 
 const USAGE = `sap-vbs-to-playwright - turn SAP GUI Scripting recordings (.vbs) into Playwright tests
 
@@ -10,9 +10,10 @@ Usage:
   sap-vbs-to-playwright <file.vbs | folder> [options]
 
 Options:
-  --out <file.ts|folder>  Where to write the spec(s): a .ts file name, or a folder (created if needed). Default: next to the input, <name>.spec.ts.
-  --test-import <module>  Module the spec imports \`sapGuiTest\` from. Default: @automation/referenced-automation-sap.
-                          Point it at your own base test (a relative path) to add your project's fixtures.
+  --out <file.feature|folder>  Where to write the feature(s): a .feature file name, or a folder (created if needed). Default: next to the input, <name>.feature.
+                          (A .ts name is accepted for compatibility and written as the same name with .feature instead.)
+  --test-import <module>  Accepted for compatibility with the old spec output; it no longer changes the feature output
+                          (a feature has no imports - the step layer provides the session fixture).
   --param <id-regex>=<ENV_VAR>
                           Read the value typed into any field whose id matches from an environment variable
                           instead of embedding it. Repeatable. Passwords, user, client and language are
@@ -20,14 +21,13 @@ Options:
   --tag <tag>             Tag added to the test title. Default: @sapgui.
   --keep-session-prefix   Keep the recorder's /app/con[0]/ses[0]/ id prefix.
   --no-line-comments      Don't add "// vbs:<line>" trace comments.
-  --inline                Write ids and values where they are used. By default the test starts with CONSTANTS (every typed value;
-                          secrets as environment getters) and LOCATORS (every control id, named once) and the steps only refer to them,
-                          so a changed input or screen is one edit at the top. Ignored with --page-objects, where the same two
-                          objects are at the top of the pages file.
-  --page-objects          Generate page objects (one class per screen, ids in one place) plus a test that uses them,
-                          instead of one flat script. Written to <out>/pages/<Name>Pages.ts.
-  --data                  Make every literal typed in the recording a column of <name>.data.csv and run one test per row
-                          (implies --page-objects). The first row holds the values that were recorded.
+  --inline                Accepted for compatibility; it no longer changes the feature output (recorded steps always carry
+                          ids and values where they are used).
+  --page-objects          Also generate page objects (one class per screen, ids in one place) for the step layer,
+                          written to <out>/pages/<Name>Pages.ts. The test output is still a .feature in the recorded
+                          vocabulary - the page objects are generated for the step layer, not used by the feature text.
+  --data                  Make every literal typed in the recording a column of <name>.data.csv (written as before) and turn
+                          the feature into a Scenario Outline whose Examples carry the recorded row (implies --page-objects).
   --sap-import <module>   Module the page objects import SapPage from. Default: @automation/referenced-automation-sap.
   --expect-status <regex> An assertion: at the end the status bar must match this (case-insensitive), e.g. "has been saved".
   --expect-text <text>    An assertion: at the end this text must be on the screen (a label, button, tab ...), written as
@@ -36,8 +36,8 @@ Options:
                           Use any combination of --expect-status, --expect-text and --expect-title. Without any, a converted test
                           has NO assertion (a recording only performs actions): it ends with a TODO and a guard that FAILS the
                           test until you add one.
-  --expect-import <mod>   Module the spec imports the SAP assertions (sapExpect, imported as expect) from - always imported, so an
-                          assertion you add by hand works. Default: @automation/referenced-automation-sap.
+  --expect-import <mod>   Accepted for compatibility with the old spec output; it no longer changes the feature output
+                          (the recorded assertion steps are part of the step vocabulary).
   --fixture <sap|loggedInSap|auto>
                           The session fixture the test uses. sap: only opens the connection (a recording that starts at the logon
                           screen). loggedInSap: logs on first unless SAP is already logged on (a recording made inside SAP).
@@ -134,11 +134,13 @@ function main(): void {
   let totalWarnings = 0;
   for (const file of inputs) {
     const name = path.basename(file, path.extname(file));
-    // --out is a file only if it names one (ends in .ts); otherwise it is a folder, whether or not it exists yet.
+    // --out is a file only if it names one (ends in .feature, or .ts for compatibility); otherwise it is a folder, whether or not it exists yet.
     const outPath =
-      inputs.length === 1 && opts.out.endsWith('.ts')
+      inputs.length === 1 && opts.out.endsWith('.feature')
         ? opts.out
-        : path.join(opts.out || path.dirname(file), `${name}.spec.ts`);
+        : inputs.length === 1 && opts.out.endsWith('.ts')
+          ? opts.out.replace(/\.ts$/, '.feature')
+          : path.join(opts.out || path.dirname(file), `${name}.feature`);
     const common = {
       testName: `recorded: ${name}`,
       sourceName: path.relative(process.cwd(), file).replace(/\\/g, '/'),
@@ -164,10 +166,11 @@ function main(): void {
         sapImport: opts.sapImport,
         dataDriven: opts.data,
       });
+      const feature = convertVbsToFeature(decodeRecording(fs.readFileSync(file)), { ...common, dataDriven: opts.data });
       const outDir = path.dirname(outPath);
       fs.mkdirSync(path.join(outDir, 'pages'), { recursive: true });
       const pagesPath = path.join(outDir, 'pages', generated.pages.fileName);
-      fs.writeFileSync(outPath, generated.spec);
+      fs.writeFileSync(outPath, feature.feature);
       fs.writeFileSync(pagesPath, generated.pages.code);
       process.stdout.write(
         `${file}  ->  ${outPath}\n    pages: ${pagesPath} (${generated.screens.length} screen(s))\n`,
@@ -181,8 +184,8 @@ function main(): void {
       }
       result = generated;
     } else {
-      const flat = convertVbs(decodeRecording(fs.readFileSync(file)), common);
-      fs.writeFileSync(outPath, flat.code);
+      const flat = convertVbsToFeature(decodeRecording(fs.readFileSync(file)), common);
+      fs.writeFileSync(outPath, flat.feature);
       process.stdout.write(`${file}  ->  ${outPath}\n`);
       result = flat;
     }

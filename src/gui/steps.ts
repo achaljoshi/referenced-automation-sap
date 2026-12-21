@@ -1,7 +1,9 @@
 import type { placeholders } from '@automation/referenced-automation-utils';
 import { expect } from './matchers';
 import type { SapGuiSession } from './session';
+import type { SapGuiValue } from './types';
 import { ensureLoggedIn } from './logon';
+import { NO_ASSERTION_TODO } from '../vbs/generator';
 
 /** The step-registration functions of whichever BDD library is in use (playwright-bdd's `createBdd(test)` gives these). */
 type StepFunction = (
@@ -146,4 +148,129 @@ export function registerSapSteps({ Given, When, Then }: BddSteps): void {
       await expect(sap).toHaveTitle(vars.interpolate(text));
     },
   );
+}
+
+/** A recorded step value as the value SAP expects: `true`/`false` become booleans, a plain number a number, anything else stays a string. */
+function recordedValue(text: string): SapGuiValue {
+  if (text === 'true') return true;
+  if (text === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+  return text;
+}
+
+/**
+ * The recorded-steps vocabulary: the technical, id-based steps a converted SAP GUI Scripting recording is
+ * written in (see src/vbs/featureGenerator.ts). Where `registerSapSteps` speaks in labels a user sees, these
+ * speak in the control ids the recorder captured - a converted feature replays the recording exactly, and a
+ * human renames steps to the business vocabulary as they adopt them. Every value goes through
+ * `vars.interpolate`, so a step can carry `{{env:SAP_PASSWORD}}`, a remembered `{{name}}`, `{{date:+7d}}`, ...
+ *
+ *   When I set the text of "wnd[0]/usr/txtRSYST-BNAME" to "{{env:SAP_USER}}"
+ *   And I send VKey 0 on the window
+ *   And I call the method "maximize" on "wnd[0]"
+ *   Then the status bar matches "has been saved"
+ */
+export function registerRecordedSapSteps({ When, Then }: BddSteps): void {
+  When('I set the text of {string} to {string}', async ({ sap, vars }: SapStepFixtures, id: string, value: string) => {
+    await sap.setText(vars.interpolate(id), vars.interpolate(value));
+  });
+
+  When('I press {string}', async ({ sap, vars }: SapStepFixtures, id: string) => {
+    await sap.press(vars.interpolate(id));
+  });
+
+  When('I select {string}', async ({ sap, vars }: SapStepFixtures, id: string) => {
+    await sap.select(vars.interpolate(id));
+  });
+
+  When('I set focus on {string}', async ({ sap, vars }: SapStepFixtures, id: string) => {
+    await sap.setFocus(vars.interpolate(id));
+  });
+
+  When(
+    'I set the property {string} of {string} to {string}',
+    async ({ sap, vars }: SapStepFixtures, prop: string, id: string, value: string) => {
+      await sap.set(vars.interpolate(id), vars.interpolate(prop), recordedValue(vars.interpolate(value)));
+    },
+  );
+
+  When('I send VKey {int} on the window', async ({ sap }: SapStepFixtures, code: number) => {
+    await sap.sendVKey(code);
+  });
+
+  When('I send VKey {int} on {string}', async ({ sap, vars }: SapStepFixtures, code: number, id: string) => {
+    await sap.sendVKey(code, vars.interpolate(id));
+  });
+
+  When('I start transaction {string}', async ({ sap, vars }: SapStepFixtures, tcode: string) => {
+    await sap.startTransaction(vars.interpolate(tcode));
+  });
+
+  When('I call the method {string} on {string}', async ({ sap, vars }: SapStepFixtures, method: string, id: string) => {
+    await sap.call(vars.interpolate(id), vars.interpolate(method));
+  });
+
+  When('I call the method {string} on the session', async ({ sap, vars }: SapStepFixtures, method: string) => {
+    await sap.call('', vars.interpolate(method));
+  });
+
+  When(
+    'I call the method {string} on {string} with argument {string}',
+    async ({ sap, vars }: SapStepFixtures, method: string, id: string, argument: string) => {
+      await sap.call(vars.interpolate(id), vars.interpolate(method), recordedValue(vars.interpolate(argument)));
+    },
+  );
+
+  When(
+    'I call the method {string} on the session with argument {string}',
+    async ({ sap, vars }: SapStepFixtures, method: string, argument: string) => {
+      await sap.call('', vars.interpolate(method), recordedValue(vars.interpolate(argument)));
+    },
+  );
+
+  When(
+    'I call the method {string} on {string} and remember the result as {string}',
+    async ({ sap, vars }: SapStepFixtures, method: string, id: string, name: string) => {
+      const result = await sap.call(vars.interpolate(id), vars.interpolate(method));
+      vars.set(vars.interpolate(name), String(result ?? ''));
+    },
+  );
+
+  When(
+    'I call the method {string} on {string} with argument {string} and remember the result as {string}',
+    async ({ sap, vars }: SapStepFixtures, method: string, id: string, argument: string, name: string) => {
+      const result = await sap.call(vars.interpolate(id), vars.interpolate(method), recordedValue(vars.interpolate(argument)));
+      vars.set(vars.interpolate(name), String(result ?? ''));
+    },
+  );
+
+  When(
+    'I remember the property {string} of {string} as {string}',
+    async ({ sap, vars }: SapStepFixtures, prop: string, id: string, name: string) => {
+      const value = await sap.get(vars.interpolate(id), vars.interpolate(prop));
+      vars.set(vars.interpolate(name), String(value ?? ''));
+    },
+  );
+
+  When('I remember the value {string} as {string}', async ({ vars }: SapStepFixtures, value: string, name: string) => {
+    vars.set(vars.interpolate(name), vars.interpolate(value));
+  });
+
+  Then('the status bar matches {string}', async ({ sap, vars }: SapStepFixtures, pattern: string) => {
+    await expect(sap).toHaveStatusMessage(new RegExp(vars.interpolate(pattern), 'i'));
+  });
+
+  Then('the title matches {string}', async ({ sap, vars }: SapStepFixtures, pattern: string) => {
+    await expect(sap).toHaveTitle(new RegExp(vars.interpolate(pattern), 'i'));
+  });
+
+  Then('the text {string} is on the screen', async ({ sap, vars }: SapStepFixtures, text: string) => {
+    await expect(sap.getByText(vars.interpolate(text)).first()).toExist();
+  });
+
+  // A converted recording that asserts nothing ends with this step instead of a check: it fails with the same
+  // message the generated spec's guard threw, until a human replaces it with a real assertion.
+  Then('the converted recording has no assertion yet', async () => {
+    throw new Error(`add an assertion: ${NO_ASSERTION_TODO}`);
+  });
 }
