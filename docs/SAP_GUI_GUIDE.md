@@ -7,11 +7,11 @@ For testers and developers who need to automate the classic SAP GUI (the Windows
 ## 1. How it works
 
 ```
- SAP GUI recording (.vbs)                      hand-written test (.ts)
+ SAP GUI recording (.vbs)                      hand-written scenario (.feature)
         |                                              |
         |  npm run convert                             |
         v                                              v
-   tests/sapgui/*.spec.ts  ------ npm run test:sapgui -----> Playwright test runner
+   features/*.feature  ---------- npm run test:sapgui -----> Playwright test runner (bdd project)
                                                                |
                                                         SapGuiSession   (waits for SAP, logs, retries)
                                                                |
@@ -36,7 +36,7 @@ A recording has no waits. It worked when you recorded it because you were slow; 
 3. retries a "not found" that happens mid-screen-change, until the timeout (`SAP_GUI_TIMEOUT_MS`, default 30 s);
 4. on a real failure, tells you what **is** on the screen: the nearest id that exists, what it contains, and the status bar text.
 
-`tests/gui/session.spec.ts` demonstrates this against a simulator that models screen-change latency, including a control showing the same steps fail without the session.
+`features/sap-session.feature` demonstrates this against a simulator that models screen-change latency, including a control showing the same steps fail without the session.
 
 ## 3. One-time setup (Windows machine with SAP GUI)
 
@@ -89,14 +89,14 @@ A variable you set in the shell wins over every `.env` file and lasts until the 
    ```powershell
    npm run convert -- --expect-text "Address" --expect-status "has been saved"
    # one file, all options spelled out (backslashes are fine for node):
-   node dist/cli/convertVbs.js recordings\my_recording.vbs --out tests/sapgui --test-import ./support/sapTest --expect-import ./support/sapTest --expect-text "Address" --strict
+   node dist/cli/convertVbs.js recordings\my_recording.vbs --out features --expect-text "Address" --strict
    ```
    `npx sap-vbs-to-playwright` does not exist inside this repo - the `sap-*` commands are installed into projects that depend on the package. `npm run convert` reads every file in `recordings\`; arguments after `--` are appended.
-8. **Edit** `tests\sapgui\my_recording.spec.ts`: `CONSTANTS` (what the recording typed) and `LOCATORS` (every control id) are at the top; the header lists what the converter could not convert. If you passed no `--expect-*`, replace the `TODO(converter)` guard at the end by a check - `import`ed `expect` is the SAP-aware one, so `await expect(sap.getByText('Address').first()).toExist();` works.
+8. **Edit** `features\my_recording.feature`: what the recording typed is in the recorded steps themselves (secrets and settings read `{{env:SAP_PASSWORD}}`-style placeholders, never the recorded password), and every control id is in the step that uses it; the `#` header comments list what the converter could not convert. If you passed no `--expect-*`, the feature ends with a step that fails on purpose (`the converted recording has no assertion yet`) - replace it by a check, e.g. `Then the text "Address" is on the screen`.
 9. **Run one test.** Use **forward slashes**; a backslash path after `playwright test` is treated as a regular expression and gives `No tests found`. Or select by title:
    ```powershell
-   npx playwright test tests/sapgui/my_recording.spec.ts
-   npx playwright test -g "recorded: my_recording"
+   npx bddgen
+   npx playwright test --project=bdd -g "recorded: my_recording"
    ```
 10. **Report:** `npx playwright show-report` opens `playwright-report\index.html`. A failed test has `sap-steps` (the journal), `sap-status-bar`, `sap-screenshot`, and an assertion on a missing control lists what *is* on the screen.
 
@@ -121,7 +121,7 @@ If the logon fails: **stop and fix the credentials before running again.** SAP c
 
 Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.env.<name>.local` (git-ignored, for secrets; template `.env.qa.local.example`), overridden by real environment variables (CI; PowerShell `$env:NAME = "value"`). Pick the file with `ENV=qa` (the default is `qa`). A value with `#`, `$` or spaces goes in double quotes (`SAP_PASSWORD="my#pass word"`) - an unquoted `#` starts a comment and silently cuts the value.
 
-**This table lists the SAP settings; [`.env.example`](../.env.example) is the exhaustive reference** - every variable the repo reads (including the `REMOTE_*`, Java/JACOB, Playwright and logging ones), each with what it is for, valid values, default, whether it is required, whether it is a secret, and where to find the value in SAP GUI. The README has the same list as the [Configuration reference](../README.md#configuration-reference) table; `tests/gui/envDocs.spec.ts` fails when either drifts from the code.
+**This table lists the SAP settings; [`.env.example`](../.env.example) is the exhaustive reference** - every variable the repo reads (including the `REMOTE_*`, Java/JACOB, Playwright and logging ones), each with what it is for, valid values, default, whether it is required, whether it is a secret, and where to find the value in SAP GUI. The README has the same list as the [Configuration reference](../README.md#configuration-reference) table; `features/framework-compliance.feature` fails when either drifts from the code.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -157,7 +157,7 @@ Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.en
 
 ## 5. Writing tests
 
-Start from `tests/sapgui/`: `01_connect_and_login` (smallest), `02_open_transaction`, `03_create_sales_order.TEMPLATE` (a whole flow) with its page objects in `pages/`.
+Start from `features/sapgui-samples.feature` (the smallest samples as scenarios) and `features/examples/create-sales-order.template.feature` (a whole flow) with its page objects in `tests/sapgui/pages/`.
 
 **The rule of thumb: a test says *what* happens; a page object knows *where* (the ids); the framework handles *when* (waiting).**
 
@@ -399,7 +399,7 @@ Every string in a step understands `{{placeholders}}` (`{{random:alnum(6)}}`, `{
 
 ```bash
 cp my_recording.vbs recordings/
-npm run convert              # -> tests/sapgui/my_recording.spec.ts
+npm run convert              # -> features/my_recording.feature
 ```
 
 Review the generated header. It lists everything that needs a human. Add the assertion on the command line - `npm run convert -- --expect-text "Address" --expect-title "Standard Order" --expect-status "has been saved"` (any combination; `--expect-text` is repeatable) - or by hand afterwards.
@@ -444,11 +444,11 @@ await sap.setText(LOCATORS.vbakAuart, CONSTANTS.inputs.vbakAuart);
 Another order type: change `inputs.vbakAuart`. A screen was customised and the id moved: fix `LOCATORS.vbakAuart` once. The same value typed into the same control is one entry; a different value is another (`vbakAuart2`). With `--page-objects` both objects are exported from the top of `pages/<Name>Pages.ts` and the page classes are built from them; `--inline` writes ids and values in the steps instead.
 
 **More than a flat script:**
-- `npm run convert:pages` (`--page-objects`) cuts the recording into **screens** at every server round trip: one page class per screen with named properties, a shared base for the command field, toolbar and status bar, table-control helpers, and a test that waits for each page. Names are mechanical (`Screen1`, `vbakAuart`) - rename them to business terms.
-- `npm run convert:data` (`--data`, implies page objects) turns every literal typed in the recording into a column of `<name>.data.csv` and runs **one test per row**; the first row holds what was recorded. User, client, password and language still come from the environment, never the CSV; a missing column fails with its name.
-- `--out` is a folder unless it ends in `.ts`. See `tests/gui/generated/` for a committed example that a test keeps in step with the converter.
+- `npm run convert:pages` (`--page-objects`) cuts the recording into **screens** at every server round trip: one page class per screen with named properties, a shared base for the command field, toolbar and status bar, table-control helpers - generated for the step layer - plus a feature in the recorded-steps vocabulary. Names are mechanical (`Screen1`, `vbakAuart`) - rename them to business terms.
+- `npm run convert:data` (`--data`, implies page objects) turns every literal typed in the recording into a column of `<name>.data.csv` and a column of the feature's Scenario Outline Examples, running **one scenario per row**; the first row holds what was recorded. User, client, password and language still come from the environment, never the CSV; a missing column fails with its name.
+- `--out` is a folder (a `.ts` name is honoured as the same name with `.feature`). See `features/generated/` for committed examples that a drift-guard scenario keeps in step with the converter.
 
-**A recording contains the password you typed, in clear text.** The converter keeps it out of the spec, but do not commit the `.vbs` file itself if it has one.
+**A recording contains the password you typed, in clear text.** The converter keeps it out of the feature, but do not commit the `.vbs` file itself if it has one.
 
 ## 7. Troubleshooting
 

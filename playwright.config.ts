@@ -3,10 +3,13 @@ import { defineBddConfig } from 'playwright-bdd';
 
 // Every repo in the family runs Playwright the same way, defined once in
 // utils - see createPlaywrightConfig's doc comment for every env var it reads.
-// Gherkin features: `bddgen` turns features/*.feature + features/steps/*.ts into runnable tests in .features-gen/
-// (the npm scripts run it first). They are their own project, so `--project=bdd` runs only them.
+// This repo is BDD-only (see docs/BDD_CONVERSION.md): every test is a Gherkin
+// scenario. `bddgen` turns features/*.feature + features/generated/*.feature +
+// features/steps/*.ts into runnable tests in .features-gen/ (the npm scripts
+// run it first), and the bdd project below is the ONLY project - there is no
+// plain-spec project. (features/examples/*.feature is documentation, not run.)
 const bddTestDir = defineBddConfig({
-  features: 'features/*.feature',
+  features: ['features/*.feature', 'features/generated/*.feature'],
   steps: 'features/steps/*.ts',
   outputDir: '.features-gen',
 });
@@ -39,6 +42,9 @@ export default createPlaywrightConfig({
   retriesOnCi: 2,
   testTimeoutMs: 60_000,
   // attach: the SAP steps use the session the (simulated) SAP Logon already has open
-  overrides: ownSessionPerWorker ? {} : { workers: 1, fullyParallel: false },
-  extraProjects: [{ name: 'bdd', testDir: bddTestDir, use: { sapGuiMode: 'attach' } as Record<string, unknown> }],
+  overrides: {
+    ...(ownSessionPerWorker ? {} : { workers: 1, fullyParallel: false }),
+    // Replace the factory's browser projects with the single bdd project.
+    projects: [{ name: 'bdd', testDir: bddTestDir, use: { sapGuiMode: 'attach' } as Record<string, unknown> }],
+  },
 });

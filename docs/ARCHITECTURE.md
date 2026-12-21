@@ -17,7 +17,7 @@ The hard parts are not "call the COM API". They are:
 ## 2. Layers
 
 ```
-  Tests (*.spec.ts)                    say WHAT happens; no ids, no sleeps
+  Scenarios (features/*.feature)       say WHAT happens; no ids, no sleeps
      |
   Page objects (pages/*.ts)            one class per screen; the technical ids live here, once
      |
@@ -39,7 +39,7 @@ The hard parts are not "call the COM API". They are:
   SAP GUI Scripting API (COM)          provided by SAP GUI itself
 ```
 
-Each layer depends only on the one below it. The **transport** is the only part that knows how SAP is reached; everything above it is unit-testable with the simulator, which is why the framework's own tests (more than 300; `npm run test:framework` prints the current count) run on any machine without SAP.
+Each layer depends only on the one below it. The **transport** is the only part that knows how SAP is reached; everything above it is unit-testable with the simulator, which is why the framework's own scenarios (`npm run test:framework` prints the current count) run on any machine without SAP.
 
 ## 3. Design decisions
 
@@ -104,7 +104,7 @@ What this framework does **not** replace: a Word-document evidence export (scree
 
 ## 6. Extending it
 
-- **A new control helper** (a control type the recordings use heavily): a small class over `sap.get/set/call` like `SapGrid` in `src/gui/controls.ts`, a factory on the session, a test against the simulator using a screen with `methods`.
+- **A new control helper** (a control type the recordings use heavily): a small class over `sap.get/set/call` like `SapGrid` in `src/gui/controls.ts`, a factory on the session, a scenario against the simulator using a screen with `methods`.
 - **A new assertion**: add to `src/gui/matchers.ts`; use `until(...)` so it retries.
 - **A different way to reach SAP**: implement `SapGuiTransport` (`request(command)`, `close()`); the commands are plain data. A Java helper wrapping the existing JACOB code is the natural second implementation if PowerShell is restricted.
 - **A cross-cutting behaviour** (a pop-up every test should survive, a custom fixture): `tests/sapgui/support/sapTest.ts`.

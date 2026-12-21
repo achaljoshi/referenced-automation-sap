@@ -58,4 +58,31 @@ Existing features: `features/fiori-cart.feature`, `features/sap-logon.feature`, 
 | `tests/sapgui/03_create_sales_order.TEMPLATE.spec.ts` (50 lines) | A | Partial: sap-sales-order.feature covers create/read/cleanup | Becomes a feature template under features/examples/ | Convert to feature template (a BDD-only repo cannot ship a plain-spec template) |
 | `tests/sapgui/04_example_every_feature.spec.ts` (112 lines) | A | None | Becomes worked-example features under features/examples/ | Convert to example features |
 
-Notes: test counts were extracted statically; specs that generate cases dynamically report 0 extracted `test()` calls and are flagged in their row. No spec has been converted yet — this table is the Phase 0 deliverable and the checklist for this repo's conversion phase.
+Notes: test counts were extracted statically; specs that generate cases dynamically report 0 extracted `test()` calls and are flagged in their row.
+
+## Phase 2a outcome (2026-12-21) — ALL 47 ROWS DONE
+
+Baseline before conversion (finished run, this VM): **515 passed / 1 failed / 18 skipped of 534** — the 1 failure was the pre-existing `@live` fiori-cart scenario against SAP's live SAPUI5 demo (external network; excluded from `test:bdd`). Everything SAP GUI ran against the in-memory simulator / FakeSapGui and stand-in bridges — no real SAP GUI was involved. Final counts are in the phase report; the end state is zero plain `*.spec.ts` under `tests/` and only the `bdd` project in `playwright.config.ts`.
+
+Per-spec outcomes (old tests → scenarios):
+- fioriPage 6 → 6 `features/fiori-helpers.feature`
+- behaviour 20 → 20 `sap-session-behaviour.feature`; connection 2 → 2, context 8 → 8, session 9 → 9, idle 9 → 9 `sap-session.feature`
+- conformance 14 → 14 `conformance.feature`; contract 21 → 21 `screen-contracts.feature`
+- converter group (converterAssertions 27, converterSecrets 19, generator 16, memberPath 11, noAssertion 11, pageobjects 25, parser 14, recordingEncoding 3, endToEnd 9) 135 → 138 `vbs-converter.feature` (9 adapted + 3 new feature-converter checks in endToEnd's share)
+- data 18 → 18 `sap-test-data.feature`; data-cleanup-off 2, data-failure 6, data-fixture 3 → `sap-test-data-lifecycle.feature` (cross-test cases as nested-run scenarios)
+- envDocs 24 → 24 `framework-compliance.feature`
+- fallback 10 + locator 24 + screenHints 14 → 48 `sap-locators.feature`; hardening 35 → 35 `sap-hardening.feature`
+- insights 17 + insights-fixture 2 → `insights.feature` (fixture case as a nested-run scenario)
+- javaBridge 14 + processTransport 19 + remoteSelection 11 + remoteTransport 17 → `sap-transports.feature` (Java scenarios skip without a JDK, as the spec did)
+- loggedInSap 5 → 5, logon 6 → 6 `sap-logon.feature`; logonGuard 18 → 18 `sap-logon-protection.feature`
+- pool 17 → 17 `sap-user-pool.feature`; secrets 8 → 8 `sap-secrets.feature`
+- steps.spec 13 → 13 `sap-steps-selftest.feature` via the nested-run harness (`features/steps/nested.ts` + `tests/support/runPlaywright.ts`, adapted from ui)
+- Generated (D): `va01_create_order` + `va01_logged_on` regenerated as `features/generated/*.feature` by the converted converter (TODO count 0 in both; §5a proof: both run green on the simulator); `tests/gui/generated/va01_create_order.spec.ts` deleted; the generated pages file and data CSV stay under `tests/gui/generated/` as converter-output fixtures the pageobjects scenarios compare byte-for-byte
+- sapgui samples: 01 → 1, 02 → 1 `features/sapgui-samples.feature`; 03 TEMPLATE → `features/examples/create-sales-order.template.feature`, 04 → `features/examples/every-feature.feature` (documentation-only; the config glob does not pick up `features/examples/`)
+
+Decisions and corrections recorded during Phase 2a:
+- **reuse-worker true count: 3 tests; reuse-test: 2; connection: 2** (the Phase 0 extraction reported 0 for the reuse files because they call the fixture-extended test from `countingTest.ts`). The reuse cases assert state shared *between* tests, so they became nested-run scenarios: the steps write the old spec bodies as nested specs, run them in a nested Playwright run, and assert on the named results — the counting assertions themselves still execute inside the nested specs.
+- **loggedInSap verdict: hand-written B confirmed.** Its header's "generated" wording means generated tests may *use* the fixture; the file is a hand-written fixture spec (no converter header, no CONSTANTS/LOCATORS). Converted as B into `sap-logon.feature`.
+- **Converter (§5a):** `sap-vbs-to-playwright` now emits `.feature` files in a new recorded-steps vocabulary (`registerRecordedSapSteps` in `src/gui/steps.ts`) — see `src/vbs/featureGenerator.ts`. `--page-objects` still writes the pages file and its test output is a feature (header records that page objects are generated for the step layer); `--data` writes the CSV as before and the feature becomes a Scenario Outline. Statements with no step equivalent become counted `# TODO(converter)` comments quoting the original — never silent drops. The `convertVbs` body/preamble API is unchanged (the wrong-password end-to-end scenario still executes generated body lines in-process).
+- **Coverage turned into comments (named, not dropped):** in `features/examples/every-feature.feature`, the §5 diagnostics demo, §6/§9 `sap.evidence(...)` calls and the §9 cleanup callback body are comments (no "expect this step to fail", evidence or cleanup-registration step exists in the shared vocabulary; the cleanup flow itself is a running step in `features/steps/steps.ts`). In the 03 template feature, the `order.addItem(...)` table-cell fills and the `sap.onPopup(...)` handler registration are comments (no table-cell or handler-registration step exists). Sample 02's "title changed" assertion is approximated by the only nameable changed title on the simulator.
+- **Config:** `playwright.config.ts` now replaces the factory projects with the single `bdd` project; the features glob is `features/*.feature` + `features/generated/*.feature`. `test:framework` runs the whole BDD suite (minus `@live`) with its min-executed gate re-based to `--min 500` (512 scenarios execute in that mode); `test:sapgui` selects `@sapgui` scenarios; `convert*` scripts write into `features/`.
