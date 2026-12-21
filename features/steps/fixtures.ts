@@ -18,7 +18,12 @@ process.env.SAP_CLIENT ??= '100';
  * override and set SAP_GUI_MODE / the .env files as for any other SAP test.
  */
 // playwright-bdd needs its own `test` underneath; mergeTests combines it with the SAP one.
-export const test = mergeTests(bddTest, sapGuiTest).extend<{ logonMarkerDir: string; fioriCart: FioriCartPage }>({
+export const test = mergeTests(bddTest, sapGuiTest).extend<{ logonMarkerDir: string; fioriCart: FioriCartPage; lab: Map<string, unknown> }>({
+  // A per-scenario scratchpad for the framework-internal step vocabularies (features/steps/internal-*.ts): the old plain
+  // specs kept sessions, fakes and results in local variables; scenarios keep them here, by name, instead.
+  lab: async ({}, use) => {
+    await use(new Map<string, unknown>());
+  },
   sapGuiTransport: [
     async ({}, use) => {
       await use(() => createSampleSapSystem({ transitionDelayMs: 20 }));
