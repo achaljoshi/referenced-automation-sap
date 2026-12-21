@@ -38,4 +38,4 @@ export { JavaTransport, type JavaTransportOptions } from './javaTransport';
 export { RemoteTransport, mapRemoteError, type RemoteTransportOptions } from './remoteTransport';
 export { decodeLine, encodeRequest, type BridgeLine } from './bridgeProtocol';
 export { startRealTransport, selectedTransport, releaseRemoteHost, type TransportKind } from './transportFactory';
-export { registerSapSteps, type BddSteps } from './steps';
+export { registerSapSteps, registerRecordedSapSteps, type BddSteps } from './steps';

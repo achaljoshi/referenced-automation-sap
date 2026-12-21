@@ -1,6 +1,6 @@
 import { registerDataSteps } from '@automation/referenced-automation-ui';
 import { createBdd } from 'playwright-bdd';
-import { registerSapSteps } from '../../src/gui/steps';
+import { registerRecordedSapSteps, registerSapSteps } from '../../src/gui/steps';
 import { deleteSalesOrder } from './orders';
 import { test } from './fixtures';
 
@@ -10,6 +10,7 @@ import { test } from './fixtures';
 const { Given, When, Then } = createBdd(test);
 registerDataSteps({ Given, Then });
 registerSapSteps({ Given, When, Then });
+registerRecordedSapSteps({ Given, When, Then });
 
 // Steps that create data in SAP go through `sapData`: values that cannot collide, and a cleanup that runs after the
 // scenario whether it passed or failed.
