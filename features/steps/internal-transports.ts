@@ -588,7 +588,7 @@ function register_locator(add: (title: string, fn: CaseFn) => void, hooks: Group
   add(".not.toExist passes for a control that is absent, and fails for one that is there", async () => {
     const { sap } = await demoSession();
     await expect(sap.getByLabel('Ghost')).not.toExist({ timeout: 200 });
-    await expect(expect(sap.getByLabel('City')).not.toExist({ timeout: 200 })).rejects.toThrow();
+    await expect(expect(sap.getByLabel('City')).not.toExist({ timeout: 200 })).rejects.toThrow(/City/);
   });
   add("toBeChecked follows a change", async () => {
     const { sap } = await demoSession();
@@ -609,7 +609,7 @@ function register_locator(add: (title: string, fn: CaseFn) => void, hooks: Group
     await sap.getByTooltip('Save').click();
     await expect(sap).toHaveStatusMessage(/has been saved/i, { type: 'S' });
     await expect(sap).toHaveTitle(/Create Standard Order/);
-    await expect(expect(sap).toHaveStatusMessage(/has been saved/i, { type: 'E', timeout: 200 })).rejects.toThrow();
+    await expect(expect(sap).toHaveStatusMessage(/has been saved/i, { type: 'E', timeout: 200 })).rejects.toThrow(/has been saved/);
   });
   add("the sample logon fields are findable by label", async () => {
     const sap = await SapGuiSession.attach(createSampleSapSystem(), FAST);

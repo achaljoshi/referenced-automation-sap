@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed (audit 2026-12-26)
+- **Dependencies with known vulnerabilities**: `cross-spawn` (critical), `domutils` (through `mailparser`), `unzipper` are at fixed versions; `npm run security` no longer blocks on them.
+- `engines` says Node 20 or newer: Playwright 1.64 and playwright-bdd already need it, so Node 18 never worked.
+- **`setup --local` reused outdated packages**: a package in `../shared-packages` was taken when its version matched, although the code had changed. It is now rebuilt unless it was built from the source the sibling checkout has (`scripts/package-source.js`).
+- `npm run security` failed on made-up test values: the exceptions in `.secretscan-allow.json` still named the spec files that moved to `features/`.
+- Negative tests that accepted any error now check which error it is.
+
 ### Changed (tests)
 - **SAP behaviours are Gherkin scenarios**: the logon behaviours of `tests/gui/logon.spec.ts` (a valid logon, a wrong password, missing credentials, `ensureLoggedIn` on a logged-on session, the password kept out of the message), the visible outcome of a wrong password (`tests/gui/session.spec.ts`), logging off (`tests/gui/behaviour.spec.ts`) and the SAPUI5 shopping cart (`tests/fioriCart.spec.ts`, deleted) are now `features/sap-logon.feature` (`@sapgui @smoke`) and `features/fiori-cart.feature` (`@regression @live`). New steps live in `features/steps/logon.ts` and `features/steps/fiori.ts`; the logon-marker folder and the cart page object are fixtures in `features/steps/fixtures.ts`. The tests of the framework itself stay plain specs (the README says which and why).
 - `npm run test:bdd` leaves out scenarios tagged `@live` (they need the network); `npm run test:regression` runs `bddgen` first, so the `@regression` features are generated before they are selected.

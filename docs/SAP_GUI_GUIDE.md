@@ -42,7 +42,7 @@ A recording has no waits. It worked when you recorded it because you were slow; 
 
 1. **Enable scripting in the client.** SAP GUI > Options > Accessibility & Scripting > Scripting: tick *Enable scripting*; **untick** "Notify when a script attaches to running GUI" and "Notify when a script opens a connection". Those pop-ups block an unattended run.
 2. **Enable it on the server.** Profile parameter `sapgui/user_scripting = TRUE` - ask your SAP Basis team.
-3. **Install:** `npm install && npm run build` (Node 18+).
+3. **Install:** `npm install && npm run build` (Node 20+).
 4. **Configure** (see section 4).
 5. **Check:** `npm run doctor` (and `npm run doctor -- --conformance`, which runs a fixed set of checks against your SAP and says whether this transport conforms). It does what the tests will do and prints OK/FAIL per step with the fix.
 
@@ -61,7 +61,7 @@ A variable you set in the shell wins over every `.env` file and lasts until the 
 
 ### Step by step
 
-1. **Install.** Node 18+ (`node -v`) and SAP GUI with scripting enabled (section 3). In the repo folder run `.\scripts\setup.bat` (add `--local` when `referenced-automation-utils` and `-ui` are checked out next to this repo and are not in a registry). It runs `npm ci` and installs the Playwright browser. If you set `NPM_REGISTRY_URL` first (`$env:NPM_REGISTRY_URL = "<your registry>"`) the script runs `npm config set registry` with it. Afterwards the folder `node_modules` exists; without it `tsc` and `playwright` are "not recognized".
+1. **Install.** Node 20+ (`node -v`) and SAP GUI with scripting enabled (section 3). In the repo folder run `.\scripts\setup.bat` (add `--local` when `referenced-automation-utils` and `-ui` are checked out next to this repo and are not in a registry). It runs `npm ci` and installs the Playwright browser. If you set `NPM_REGISTRY_URL` first (`$env:NPM_REGISTRY_URL = "<your registry>"`) the script runs `npm config set registry` with it. Afterwards the folder `node_modules` exists; without it `tsc` and `playwright` are "not recognized".
 2. **Build and check:** `npm run build`, then `npm run doctor` (it does what the tests will do and says OK or FAIL per step with the fix; `npm run doctor -- --conformance` checks the bridge itself).
 3. **Configure.** Non-secret settings in `.env.qa` (it is committed): `SAP_GUI_MODE`, `SAP_GUI_CONNECTION_NAME`, `SAP_CLIENT`, `SAP_USER`, `SAP_LANGUAGE` - in SAP, **System > Status** shows client, user and language; the connection name is the entry in SAP Logon. The password only in the git-ignored `.env.qa.local`:
    ```powershell

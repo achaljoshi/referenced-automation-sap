@@ -347,7 +347,7 @@ For a Windows machine with SAP GUI (an AWS WorkSpace, a laptop) and VS Code. Com
 
 In PowerShell an environment variable is set with `$env:NAME = "value"` and removed with `Remove-Item Env:NAME`; `set NAME=value` (cmd.exe) does nothing there. Inside this repo the tools run through npm or `node dist/cli/<name>.js` - the `npx sap-*` names exist only in projects that depend on this package.
 
-1. **Install** (once). Node 18+ (`node -v`) and SAP GUI with scripting enabled ([setup](#setting-up-a-windows-machine)). In the repo folder:
+1. **Install** (once). Node 20+ (`node -v`) and SAP GUI with scripting enabled ([setup](#setting-up-a-windows-machine)). In the repo folder:
    ```powershell
    .\scripts\setup.bat            # npm ci + the Playwright browser; add --local when the sibling repos are checked out next to this one
    ```

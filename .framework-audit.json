@@ -8,19 +8,13 @@
     },
     {
       "rule": "sleep-promise",
-      "path": "tests/gui/",
-      "reason": "tests of timeouts, late bridge replies, lock staleness and idle detection: elapsed time is the thing under test"
+      "path": "features/steps/internal-session.ts",
+      "reason": "idle detection and late replies: elapsed time is the thing under test"
     },
     {
-      "rule": "serial-mode",
-      "path": "tests/gui/",
-      "reason": "these suites share one simulator session or data directory and change its state"
-    },
-    {
-      "rule": "assert-weak-throw",
-      "path": "tests/gui/",
-      "reason": "negative control: the point is that the call must not succeed; assert the error message instead of any error (to do)",
-      "expires": "2027-01-31"
+      "rule": "sleep-promise",
+      "path": "features/steps/internal-transports.ts",
+      "reason": "timeouts, late bridge replies and a bridge that closes its input: elapsed time is the thing under test"
     }
   ]
 }
