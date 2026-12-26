@@ -58,6 +58,7 @@ Feature: The reusable SAP step vocabulary, tested against itself
               'I tick the checkbox {string}',
               'the field labelled {string} contains {string}',
               'the screen title contains {string}',
+              'the screen title does not contain {string}',
               'the status bar does not show an error',
               'the status bar does not show an error right now',
               'the status bar shows a success message containing {string}',
@@ -143,6 +144,8 @@ Feature: The reusable SAP step vocabulary, tested against itself
           );
           await run('the status bar does not show an error', fixtures);
           await run('the screen title contains {string}', fixtures, 'Create Standard Order');
+          await run('the screen title does not contain {string}', fixtures, 'SAP Easy Access');
+          await expect(run('the screen title does not contain {string}', fixtures, 'Create Standard Order')).rejects.toThrow();
           await run(
             'I remember the number from the status bar matching {string} as {string}',
             fixtures,

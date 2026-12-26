@@ -144,6 +144,7 @@ Settings are looked up in this order (the first one found wins): a real environm
 | `REMOTE_DB_PROVIDER` | Database provider for steps that run SQL on the host. | (none) | No | no |
 | `REMOTE_DB_CONNECTION_STRING` | Connection string for SQL on the host. | (none) | No | **yes** |
 | `SAP_GUI_SIMULATOR` | Run against the built-in fake SAP instead of a real one, on any OS (what `npm run try:simulator` sets). | false | No | no |
+| `SAP_GUI_REAL` | Run only the scenarios tagged `@real-sap`, against the real SAP GUI (`npm run test:sapgui` sets it; real environment only). | false | No | no |
 | `SAP_SAMPLE_TCODE` | The transaction the second sample scenario in features/sapgui-samples.feature opens. | SU3 | No | no |
 | `SAP_RUN_TEMPLATES` | Also run the sample tests marked TEMPLATE / EXAMPLE (03_create_sales_order, 04_example_every_feature) against a REAL SAP. | false | No | no |
 | `WORKERS` | How many Playwright workers run in parallel. | Playwright's own (half the CPUs); 1 in attach mode | No | no |
@@ -383,10 +384,9 @@ In PowerShell an environment variable is set with `$env:NAME = "value"` and remo
 7. **Edit** `features/my_recording.feature`: the values the recording typed are in the recorded steps themselves (secrets and settings read `{{env:SAP_PASSWORD}}`-style placeholders - never the recorded password), and every control id is in the step that uses it; the `#` header comments list anything the converter could not convert (as `# TODO(converter)` lines quoting the original). If you did not pass an `--expect-*` option, the feature ends with a step that fails on purpose (`the converted recording has no assertion yet`) - replace it with a real check, e.g. `Then the text "Address" is on the screen`.
 8. **Run ONE test.** Use forward slashes - a Windows backslash path gives `No tests found` - or select by title with `-g`:
    ```powershell
-   npx bddgen
-   npx playwright test --project=bdd -g "recorded: my_recording"
+   npm run test:sapgui -- -g "recorded: my_recording"
    ```
-   `npm run test:sapgui` runs every `@sapgui` scenario.
+   Add the tag `@real-sap` above its `Scenario:` first: `npm run test:sapgui` runs the scenarios with that tag against your real SAP and nothing else. `npm test` and a plain `npx playwright test` always use the built-in fake SAP, so a pass there says nothing about your system.
 9. **Look at the report:** `npx playwright show-report` opens it (`playwright-report/index.html`). A failed test has the step journal (`sap-steps`), the status bar text, a screenshot, and the message says what is on the screen when a control is missing.
 
 If the logon fails, **do not run again** until the credentials are fixed: SAP locks the user after a few wrong logons.
@@ -492,7 +492,7 @@ SAP GUI Scripting is a Windows COM API: **tests that drive real SAP must run on 
 2. The SAP server must allow it: profile parameter `sapgui/user_scripting = TRUE` (your SAP Basis team).
 3. Open SAP Logon and log on to the system (the default mode *attaches* to what is already open - it never creates or closes anyone's session). To have the test open the connection and start at the logon screen instead: `SAP_GUI_MODE=open` and `SAP_GUI_CONNECTION_NAME="<SAP Logon entry>"`.
 4. Check the machine: `npm run build && npm run doctor`. It tells you which of the above is wrong. `npm run doctor -- --print-bridge` prints the exact PowerShell the framework runs, for whoever must approve it on a managed desktop (it only does what a recorded script does; no network, no installs, no registry or file changes).
-5. `npm run test:sapgui`
+5. `npm run test:sapgui` - the scenarios tagged `@real-sap`, against that SAP. It fails when none of them ran.
 
 | Variable | Meaning | Default |
 |---|---|---|

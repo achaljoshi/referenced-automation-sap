@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect } from '@playwright/test';
 import { loadEnv } from '@automation/referenced-automation-utils';
@@ -10,9 +12,32 @@ import { test } from './fixtures';
 // where possible; the only adaptations are for the worked example, which is now features/examples/every-feature.feature
 // (see the three steps for it below), and for env reads that now live in feature files as {{env:NAME}} placeholders.
 
-const { Given, Then } = createBdd(test);
+const { Given, When, Then } = createBdd(test);
 
 Given('the repository files as committed', () => {});
+
+// ---- `npm run test:sapgui` means a real SAP GUI ----
+
+When('I run the real SAP GUI samples without any SAP to reach', async ({ lab }) => {
+  // Its own output folder and reporter: the run must not touch the report of the run it is part of.
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'real-sapgui-'));
+  const { TEST_WORKER_INDEX: _worker, SAP_USER: _user, SAP_PASSWORD: _password, ...inherited } = process.env;
+  const run = spawnSync(
+    process.execPath,
+    [path.join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--reporter=line', '--retries=0', '--output', output],
+    { cwd: root, encoding: 'utf8', env: { ...inherited, SAP_GUI_REAL: 'true', SAP_GUI_SIMULATOR: 'false', SAP_GUI_TRANSPORT: 'remote', REMOTE_ENABLED: 'false', LOG_TO_FILE: 'false' } },
+  );
+  fs.rmSync(output, { recursive: true, force: true });
+  lab.set('real run', { status: run.status, output: run.stdout + run.stderr });
+});
+
+Then('that run failed because the real transport had nothing to connect to', async ({ lab }) => {
+  const run = lab.get('real run') as { status: number | null; output: string };
+  expect(run.output).toContain('SAP_GUI_TRANSPORT=remote needs the remote desktop host');
+  expect(run.output).toMatch(/\b2 failed\b/);
+  expect(run.output).not.toMatch(/\b\d+ passed\b/);
+  expect(run.status).not.toBe(0);
+});
 
 /**
  * .env.example is the reference for every setting, so it must never drift from the code: a variable the code reads that .env.example
@@ -281,7 +306,7 @@ Then('both documents walk through the first run in PowerShell, for both modes', 
   const docs = { 'README.md': read('README.md'), 'docs/SAP_GUI_GUIDE.md': read('docs/SAP_GUI_GUIDE.md') };
   for (const [file, text] of Object.entries(docs)) {
     expect(text, file).toContain('Windows first run');
-    for (const needle of ['.\\scripts\\setup.bat', '$env:', 'Remove-Item Env:', 'SAP_GUI_MODE', 'open', 'attach', 'Alt+F12', 'Script Recording and Playback', 'C:\\Temp\\sap', 'new file name', 'Unicode', 'UTF-8', 'ANSI', 'recordings\\', 'npm run convert', 'node dist/cli/convertVbs.js', '--expect-text', '--expect-status', '{{env:SAP_PASSWORD}}', 'recorded steps', 'npx playwright test --project=bdd -g "recorded: my_recording"', 'show-report', 'forward slashes'])
+    for (const needle of ['.\\scripts\\setup.bat', '$env:', 'Remove-Item Env:', 'SAP_GUI_MODE', 'open', 'attach', 'Alt+F12', 'Script Recording and Playback', 'C:\\Temp\\sap', 'new file name', 'Unicode', 'UTF-8', 'ANSI', 'recordings\\', 'npm run convert', 'node dist/cli/convertVbs.js', '--expect-text', '--expect-status', '{{env:SAP_PASSWORD}}', 'recorded steps', 'npm run test:sapgui -- -g "recorded: my_recording"', 'show-report', 'forward slashes'])
       expect(text, `${file}: ${needle}`).toContain(needle);
   }
 });

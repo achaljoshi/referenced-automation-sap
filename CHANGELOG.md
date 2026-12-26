@@ -7,6 +7,7 @@
 - `npm run test:bdd` leaves out scenarios tagged `@live` (they need the network); `npm run test:regression` runs `bddgen` first, so the `@regression` features are generated before they are selected.
 
 ### Fixed
+- **`npm run test:sapgui` never reached a real SAP**: since the move to Gherkin every scenario ran on the built-in simulator, on Windows too, so a pass said nothing about the SAP system (and `SAP_USER` / `SAP_PASSWORD` from the `.env` files lost to the simulator's own). It now runs the scenarios tagged `@real-sap` through the real transport (`SAP_GUI_REAL=true`), honours `SAP_GUI_MODE`, and fails when nothing ran. The second sample no longer expects a screen title that only the simulator shows. New step: `the screen title does not contain "..."`.
 - **Approved-script check could be bypassed**: with `SAP_GUI_POWERSHELL_SCRIPT_DIR`, everything after a `# SIG # Begin signature block` line was ignored when comparing the approved copy with the shipped bridge, so code appended after a fake marker was accepted. Only a block of comment lines counts as a signature now; a regression test covers it.
 
 ### Fixed (first run against a real SAP GUI on Windows)

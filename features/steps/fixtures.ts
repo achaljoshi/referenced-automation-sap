@@ -7,15 +7,21 @@ import { createSampleSapSystem } from '../../src/gui/fakeSapGui';
 import { sapGuiTest } from '../../src/gui/fixtures';
 import { createFioriCartPage, type FioriCartPage } from '../../tests/support/FioriCartPage';
 
+/** `npm run test:sapgui`: drive the SAP GUI on this machine (or its remote desktop host), not the built-in simulator. */
+const realSap = process.env.SAP_GUI_REAL === 'true';
+
 // The simulator's own made-up credentials (not real; never commit real ones - use .env.<name>.local or CI variables).
-process.env.SAP_USER ??= 'TESTUSER';
-process.env.SAP_PASSWORD ??= 'correct-horse';
-process.env.SAP_CLIENT ??= '100';
+// Never set for a real SAP: a variable of the process wins over the .env files, so SAP would get these instead of your user.
+if (!realSap) {
+  process.env.SAP_USER ??= 'TESTUSER';
+  process.env.SAP_PASSWORD ??= 'correct-horse';
+  process.env.SAP_CLIENT ??= '100';
+}
 
 /**
  * The test the Gherkin steps run in: `sapGuiTest` (session, correlation id, evidence, data cleanup, `vars` ...) pointed at
- * the built-in simulator so the sample features run on any machine. Against a real SAP, delete the `sapGuiTransport`
- * override and set SAP_GUI_MODE / the .env files as for any other SAP test.
+ * the built-in simulator so the features run on any machine. With SAP_GUI_REAL=true (`npm run test:sapgui`) there is no
+ * simulator: the transport and the mode come from SAP_GUI_TRANSPORT / SAP_GUI_MODE and the .env files, as for any SAP test.
  */
 // playwright-bdd needs its own `test` underneath; mergeTests combines it with the SAP one.
 export const test = mergeTests(bddTest, sapGuiTest).extend<{ logonMarkerDir: string; fioriCart: FioriCartPage; lab: Map<string, unknown> }>({
@@ -26,7 +32,7 @@ export const test = mergeTests(bddTest, sapGuiTest).extend<{ logonMarkerDir: str
   },
   sapGuiTransport: [
     async ({}, use) => {
-      await use(() => createSampleSapSystem({ transitionDelayMs: 20 }));
+      await use(realSap ? undefined : () => createSampleSapSystem({ transitionDelayMs: 20 }));
     },
     { scope: 'worker' },
   ],

@@ -95,9 +95,9 @@ A variable you set in the shell wins over every `.env` file and lasts until the 
 8. **Edit** `features\my_recording.feature`: what the recording typed is in the recorded steps themselves (secrets and settings read `{{env:SAP_PASSWORD}}`-style placeholders, never the recorded password), and every control id is in the step that uses it; the `#` header comments list what the converter could not convert. If you passed no `--expect-*`, the feature ends with a step that fails on purpose (`the converted recording has no assertion yet`) - replace it by a check, e.g. `Then the text "Address" is on the screen`.
 9. **Run one test.** Use **forward slashes**; a backslash path after `playwright test` is treated as a regular expression and gives `No tests found`. Or select by title:
    ```powershell
-   npx bddgen
-   npx playwright test --project=bdd -g "recorded: my_recording"
+   npm run test:sapgui -- -g "recorded: my_recording"
    ```
+   Add the tag `@real-sap` above its `Scenario:` first: `npm run test:sapgui` runs the scenarios with that tag against your real SAP and nothing else. `npm test` and a plain `npx playwright test` always use the built-in fake SAP.
 10. **Report:** `npx playwright show-report` opens `playwright-report\index.html`. A failed test has `sap-steps` (the journal), `sap-status-bar`, `sap-screenshot`, and an assertion on a missing control lists what *is* on the screen.
 
 If the logon fails: **stop and fix the credentials before running again.** SAP counts every wrong logon.
@@ -150,6 +150,7 @@ Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.en
 | `SAP_GUI_POWERSHELL` | path to `powershell.exe`; a 32-bit SAP GUI needs `C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe` | `powershell.exe` |
 | `SAP_GUI_POWERSHELL_SCRIPT_DIR` | folder with an approved (typically signed) `sap-gui-bridge.ps1` (`npm run doctor -- --print-bridge \| Out-File -Encoding ascii sap-gui-bridge.ps1`, then sign it): it is run as it is and `-ExecutionPolicy Bypass` is NOT passed. A copy that differs from this version's script is refused. Without it the bridge runs from a temp file with `-ExecutionPolicy Bypass` for that one process | |
 | `SAP_GUI_SIMULATOR` | `true` = use the built-in fake SAP (any OS) | `false` |
+| `SAP_GUI_REAL` | `true` = run only the `@real-sap` scenarios, on the real SAP GUI (`npm run test:sapgui` sets it) | `false` |
 | `SAP_SAMPLE_TCODE` | transaction used by sample test 02 | `SU3` |
 | `SAP_RUN_TEMPLATES` | `true` = run the `...TEMPLATE` tests against real SAP | `false` |
 

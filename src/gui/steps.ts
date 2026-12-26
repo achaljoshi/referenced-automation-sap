@@ -148,6 +148,14 @@ export function registerSapSteps({ Given, When, Then }: BddSteps): void {
       await expect(sap).toHaveTitle(vars.interpolate(text));
     },
   );
+
+  // "SAP moved on to another screen", without having to know what the new one is called (titles depend on release and language).
+  Then(
+    'the screen title does not contain {string}',
+    async ({ sap, vars }: SapStepFixtures, text: string) => {
+      await expect(sap).not.toHaveTitle(vars.interpolate(text));
+    },
+  );
 }
 
 /** A recorded step value as the value SAP expects: `true`/`false` become booleans, a plain number a number, anything else stays a string. */
