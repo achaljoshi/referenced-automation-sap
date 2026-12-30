@@ -92,3 +92,80 @@ Decisions and corrections recorded during Phase 2a:
 - **CI stale comments fixed** in `.gitlab-ci.yml`: the header comment that cited the deleted `tests/fioriPage.spec.ts` now cites `features/fiori-helpers.feature`, and the test-job comment that cited `tests/gui/javaBridge.spec.ts` now cites the javaBridge scenarios in `features/sap-transports.feature`. The JDK skip-count wording (`skipped Nx: needs a JDK`) was kept unchanged, so the doc-guard needle that matches it still holds — verified by re-running the framework-compliance feature only: **24 passed, exit 0**.
 - **CI audit gate**: the manual `audit` job now runs `automation-framework-audit --out audit-reports --fail-on high ${AUDIT_RUN_GATES:+--run}`. Run locally with the new flag: **exit 0 — 0 critical, 0 high, 4 medium, 2 low, 2 info**.
 - **generatedTest check**: no `tests/support/generatedTest.ts` file exists in this repo and no `generatedTest` reference was found in `src/`, `tests/` or `features/` — nothing to clean.
+
+## Feature relocation — Phase 1 (2026-12-31): sap is a utility repo again
+
+Achal's architecture correction (2026-12-29): `utils`, `sap` and `sas` are utility
+repos — functions plus plain unit tests — and BDD features live only in the consumer
+repos (`api`, `ui`, `ui-api`), with SAP/SAS features in `ui-api` only. This phase
+relocated sap; the plan is `FEATURE_RELOCATION_PLAN.md` and the Phase 0 classification
+is `RELOCATION_MAP_sap.md` in the audit workspace. Branch: `muse/feature-relocation`.
+
+**What was done**
+
+- **Restored the 47 pre-conversion spec files** from `8b7da9d` (first parent of the
+  PR #1 merge `f7184a6`) — the UNIT coverage (520 of the 529 scenario blocks) is
+  these specs again. Adaptations to the code as it stands on main, none of them
+  weakening an assertion: the shipped step vocabulary gained "the screen title does
+  not contain" in `64faa53` (steps.spec's pinned list learned it); the converter CLI
+  now writes `.feature` files — spec output was retired in the conversion — so the
+  CLI tests in converterAssertions / endToEnd / noAssertion / pageobjects /
+  recordingEncoding assert the feature output with the same strength, mirroring the
+  adapted checks the BDD converter registry carried; envDocs' walk-through needles
+  follow the docs as rewritten in the BDD era, and its scan set covers `tests/gui`
+  instead of the deleted `features/`.
+- **Drift guard ported.** The two byte-for-byte checks that lived only in
+  `features/steps/converter.ts` (the committed generated example for
+  va01_logged_on, and drift guard D3 for va01_create_order) are now plain tests in
+  `tests/gui/generatedFeatures.spec.ts`; the artefacts moved from
+  `features/generated/` to `tests/gui/generated/` (next to the generated pages/CSV),
+  where no runner executes `.feature` files. Proven both ways: the spec passes as
+  committed, and changing one word of the converter's generated header in
+  `src/vbs/featureGenerator.ts` made both tests fail (change reverted).
+- **BDD removed.** `features/` (25 feature files, 11 step files) deleted;
+  `playwright.config.ts` runs the factory projects over `./tests` (no bdd project,
+  no bddgen; `preserveOutput: 'always'` added, the ui-api fix for the Allure
+  evidence-copy race); `playwright-bdd` removed from package.json and the lockfile.
+  Scripts: `test` / `test:smoke` / `test:framework` run the plain specs with their
+  min-executed gates (`test:framework` re-based 500 → 480; 503 execute);
+  `test:bdd` and `test:regression` removed (nothing `@regression`-tagged remains,
+  and the CI `regression` job went with them — it existed for the `@live`
+  scenario); `convert*` write to `tests/sapgui` again; `scripts/try-simulator.js`
+  restored to its pre-conversion form; `tests/support/runPlaywright.ts`
+  (nested-run harness support) deleted as unused.
+- **DROP set (per the Phase 0 map):** sap-sales-order and sapgui-samples (covered
+  by ui-api's features), the two documentation examples, and **fiori-cart**
+  (`@live`; dropped on Achal's call — the MOVE set was fiori-cart alone, so no
+  scenarios moved to ui-api in this phase; the recursive-glob proof moves to
+  Phase 2 with sas). sap-logon stayed UNIT (no ui-api logon smoke added).
+- **`test:sapgui` repointed.** It now runs the restored plain specs
+  (`playwright test tests/sapgui --grep @sapgui`) with the min-executed ≥ 1 guard
+  kept, so it still fails when nothing ran (verified on this VM: all four specs
+  skip — no Windows/SAP GUI — and the command exits 1). `scripts/test-sapgui.js`,
+  which drove bddgen and the `@real-sap` BDD project, is deleted; the `@real-sap`
+  scenarios are gone with the features, and real-SAP BDD coverage lives in ui-api
+  (`sap-real-connection.feature` + its sapgui runner). `SAP_GUI_REAL` is read by
+  nothing any more and was removed from `.env.example`, the README table and the
+  guide. The plain samples also run on the simulator: `npm run try:simulator`
+  passes 4/4.
+
+**Final state (verified 2026-12-31, this VM)**
+
+- 48 spec files (47 restored + `generatedFeatures.spec.ts`), **521 tests:
+  503 passed / 0 failed / 18 skipped** in 2.7 min (the BDD suite took ~8.8 min).
+  Skips: 14 × javaBridge (needs a JDK — none on this VM; the same 14 the BDD
+  suite skipped), 2 × tests/sapgui samples (need Windows + a real SAP GUI),
+  1 × 03 TEMPLATE (off until adapted, by design), 1 × 04 example (simulator-only;
+  runs green under `try:simulator`). Everything SAP GUI ran against the in-memory
+  simulator / FakeSapGui and stand-in bridges — no real SAP GUI was involved.
+- Baseline for comparison: 25 feature files / 529 scenario blocks; last full BDD
+  run 512 passed / 1 failed (the `@live` fiori-cart) / 14 skipped of 527.
+- `tsc --noEmit` clean; `eslint` clean.
+- Framework audit: **0 critical, 1 high, 3 medium, 3 low, 2 info**. The 1 high is
+  `bdd-plain-spec` itself — 48 plain specs in a repo the rule still counts as
+  BDD-only. That is expected until Phase 3 rescopes the rule to the three
+  consumer repos; it is reported here, not accepted in `.framework-audit.json`.
+  The sleep-promise accepts for the deleted `features/steps/internal-*.ts` files
+  were replaced by accepts for the four restored spec files whose fakes sleep on
+  purpose (a late bridge reply, idle detection, a stale heartbeat — elapsed time
+  is the thing under test), matching the audit's 5 reported places exactly.

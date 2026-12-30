@@ -5,6 +5,26 @@
       "path": "",
       "reason": "The security job has never run on the real GitLab; ADR 0009 keeps it non-blocking until its first green run, then it moves to allow_failure: { exit_codes: 2 } (see the template in referenced-automation-utils).",
       "expires": "2026-12-31"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/conformance.spec.ts",
+      "reason": "a bridge that answers after 1100ms: the late reply is the thing under test (was features/steps/internal-transports.ts before the feature relocation)"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/idle.spec.ts",
+      "reason": "idle detection: elapsed time is the thing under test (was features/steps/internal-session.ts before the feature relocation)"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/pool.spec.ts",
+      "reason": "a heartbeat going stale: elapsed time is the thing under test"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/processTransport.spec.ts",
+      "reason": "timeouts, late bridge replies and a bridge that closes its input: elapsed time is the thing under test (was features/steps/internal-transports.ts before the feature relocation)"
     }
   ]
 }

@@ -37,5 +37,11 @@ export default createPlaywrightConfig({
   retriesOnCi: 2,
   testTimeoutMs: 60_000,
   // attach: the SAP fixtures use the session the simulated SAP Logon already has open; for a real SAP, SAP_GUI_MODE decides
-  overrides: ownSessionPerWorker ? {} : { workers: 1, fullyParallel: false },
+  overrides: {
+    // Keep the output of passing tests too (CI already does). Specs attach SAP evidence screenshots even when they pass;
+    // with 'failures-only' Playwright deletes a passing test's folder while the Allure reporter is still copying those
+    // files, which logs ENOENT errors although every test passed (same fix as ui-api's config).
+    preserveOutput: 'always',
+    ...(ownSessionPerWorker ? {} : { workers: 1, fullyParallel: false }),
+  },
 });
