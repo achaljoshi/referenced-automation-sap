@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed (feature relocation, 2026-12-31)
+- **This repo is a utility repo again**: the BDD features and step definitions are removed; the 47 pre-conversion plain unit specs are restored under `tests/` (adapted to the current code) and are the repo's test suite. BDD features for SAP behaviour live in `referenced-automation-ui-api` (`features/sap/`). The converter's drift guard was ported into `tests/gui/generatedFeatures.spec.ts`; its committed generated examples moved to `tests/gui/generated/` as non-executed artefacts. `playwright-bdd` is no longer a dependency; `test:bdd` and `test:regression` are gone (nothing `@regression`-tagged remained), and `npm run test:sapgui` runs the plain `@sapgui` specs in `tests/sapgui` again, still failing when nothing ran. `SAP_GUI_REAL` is no longer read and was removed from `.env.example` and the docs. The `@live` fiori-cart scenario was dropped; the Fiori helpers are covered by `tests/fioriPage.spec.ts`. See the relocation addendum in `docs/BDD_CONVERSION.md`.
+
 ### Fixed (audit 2026-12-26)
 - **Dependencies with known vulnerabilities**: `cross-spawn` (critical), `domutils` (through `mailparser`), `unzipper` are at fixed versions; `npm run security` no longer blocks on them.
 - `engines` says Node 20 or newer: Playwright 1.64 and playwright-bdd already need it, so Node 18 never worked.

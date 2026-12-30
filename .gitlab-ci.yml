@@ -46,15 +46,15 @@
 #
 # ---- Live external test excluded from the main pipeline ----
 #
-# features/fiori-cart.feature (@regression @live) drives a real, live SAP-hosted demo
-# app (ui5.sap.com) - useful locally to prove byControlId/waitForUI5Ready
-# against a real UI5 app, but not something this pipeline can guarantee is
-# reachable on a locked-down corporate network. The main `test` job below
-# only runs test:smoke (features/fiori-helpers.feature, a local fixture, and the
-# simulator features - no external network needed). A separate `regression` job
-# runs the live-demo scenario with `allow_failure: true`, so a genuine regression is still visible
-# without blocking the pipeline on a network path outside this repo's
-# control.
+# The old @live fiori-cart scenario drove a real, live SAP-hosted demo app
+# (ui5.sap.com) - useful locally to prove byControlId/waitForUI5Ready against a
+# real UI5 app, but not something this pipeline can guarantee is reachable on a
+# locked-down corporate network. It was dropped in the feature relocation
+# (2026-12-31): the Fiori helpers are covered by tests/fioriPage.spec.ts
+# against a local fixture, and live-demo behaviour coverage lives with the
+# consumer repos. The `test` job below runs test:smoke (the fixture-based
+# Fiori specs and the simulator specs - no external network needed). The old
+# `regression` job went with the scenario: nothing @regression-tagged remains.
 #
 # ---- Cross-repo dependencies: installed by version ----
 #
@@ -110,9 +110,9 @@ test:
   script:
     - npm ci
     - npx playwright install chromium
-    # Both scripts run `bddgen` first (the Gherkin features only exist as tests after it) and end with
+    # Both scripts run the plain specs under tests/ and end with
     # scripts/min-executed.js: the job FAILS when fewer tests executed than expected, and prints how many tests were
-    # skipped and why - e.g. "skipped 8x: needs a JDK" (the javaBridge scenarios in features/sap-transports.feature
+    # skipped and why - e.g. "skipped 8x: needs a JDK" (the javaBridge specs in tests/gui/javaBridge.spec.ts
     # skip without javac/java: the Java/JACOB bridge helper is then NOT exercised, and this is where the log
     # says so). Put a JDK in the image to run it.
     - npm run test:smoke
@@ -131,21 +131,6 @@ test:
       - logs/
     reports:
       junit: test-results/junit.xml
-    expire_in: 30 days
-
-regression:
-  stage: test
-  needs: ["build"]
-  allow_failure: true
-  script:
-    - npm ci
-    - npx playwright install chromium
-    - npm run test:regression
-  artifacts:
-    when: always
-    paths:
-      - test-results/
-      - allure-results/
     expire_in: 30 days
 
 # ---- Real SAP GUI recordings (manual, Windows runner only) ----

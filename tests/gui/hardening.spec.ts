@@ -348,12 +348,14 @@ test.describe('S13 / S14 / SAP-03: the pipeline definition', () => {
   const job = (name: string) => ci.slice(ci.search(new RegExp(`^${name}:`, 'm'))).split(/\n(?=[a-z][\w-]*:|# ----)/)[0] as string;
   const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts as Record<string, string>;
 
-  test('test:smoke and test:framework generate the features first and fail when too few tests executed', () => {
+  test('test:smoke and test:framework run the plain specs directly and fail when too few tests executed', () => {
     for (const name of ['test:smoke', 'test:framework']) {
-      pw(scripts[name], name).toMatch(/^bddgen && playwright test /);
+      pw(scripts[name], name).toMatch(/^playwright test /);
       pw(scripts[name], name).toMatch(/node scripts\/min-executed\.js --min \d+$/);
     }
-    pw(scripts['test:bdd']).toMatch(/^bddgen && playwright test --project=bdd .*min-executed/);
+    // utility repo again (feature relocation): no BDD generation step and no bdd project remain
+    pw(scripts['test']).toBe('playwright test');
+    pw(scripts['test:bdd']).toBeUndefined();
   });
 
   test('the build job type-checks (tests and steps, not just src)', () => {

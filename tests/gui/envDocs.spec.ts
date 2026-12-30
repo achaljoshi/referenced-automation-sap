@@ -76,7 +76,7 @@ const scan = (files: string[]) => files.flatMap((file) => namesRead(read(file)))
 /** What the code of this repo (the package, the shared Playwright config call) reads - the part nobody may leave out of .env.example. */
 const readByCode = [...new Set(scan([...walk('src', isCode), 'playwright.config.ts']))];
 /** Everything this repo reads, tests and scripts included. */
-const readAnywhere = [...new Set([...readByCode, ...scan([...walk('tests/sapgui', isCode), ...walk('tests/support', isCode), ...walk('features', isCode), ...walk('scripts', isCode)])])];
+const readAnywhere = [...new Set([...readByCode, ...scan([...walk('tests/gui', isCode), ...walk('tests/sapgui', isCode), ...walk('tests/support', isCode), ...walk('scripts', isCode)])])];
 
 /**
  * Names that are read by something this repo uses, not by this repo's own code - each with where, and checked against that source
