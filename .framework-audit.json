@@ -1,4 +1,5 @@
 {
+  "bddOnly": false,
   "ignore": [
     {
       "rule": "ci-security-nonblocking",
@@ -8,13 +9,23 @@
     },
     {
       "rule": "sleep-promise",
-      "path": "features/steps/internal-session.ts",
-      "reason": "idle detection and late replies: elapsed time is the thing under test"
+      "path": "tests/gui/conformance.spec.ts",
+      "reason": "a bridge that answers after 1100ms: the late reply is the thing under test (was features/steps/internal-transports.ts before the feature relocation)"
     },
     {
       "rule": "sleep-promise",
-      "path": "features/steps/internal-transports.ts",
-      "reason": "timeouts, late bridge replies and a bridge that closes its input: elapsed time is the thing under test"
+      "path": "tests/gui/idle.spec.ts",
+      "reason": "idle detection: elapsed time is the thing under test (was features/steps/internal-session.ts before the feature relocation)"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/pool.spec.ts",
+      "reason": "a heartbeat going stale: elapsed time is the thing under test"
+    },
+    {
+      "rule": "sleep-promise",
+      "path": "tests/gui/processTransport.spec.ts",
+      "reason": "timeouts, late bridge replies and a bridge that closes its input: elapsed time is the thing under test (was features/steps/internal-transports.ts before the feature relocation)"
     }
   ]
 }

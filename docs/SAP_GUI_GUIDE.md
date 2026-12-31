@@ -11,7 +11,7 @@ For testers and developers who need to automate the classic SAP GUI (the Windows
         |                                              |
         |  npm run convert                             |
         v                                              v
-   features/*.feature  ---------- npm run test:sapgui -----> Playwright test runner (bdd project)
+   tests/sapgui/*.feature  ------ npm run test:sapgui -----> Playwright test runner (the @sapgui specs)
                                                                |
                                                         SapGuiSession   (waits for SAP, logs, retries)
                                                                |
@@ -36,7 +36,7 @@ A recording has no waits. It worked when you recorded it because you were slow; 
 3. retries a "not found" that happens mid-screen-change, until the timeout (`SAP_GUI_TIMEOUT_MS`, default 30 s);
 4. on a real failure, tells you what **is** on the screen: the nearest id that exists, what it contains, and the status bar text.
 
-`features/sap-session.feature` demonstrates this against a simulator that models screen-change latency, including a control showing the same steps fail without the session.
+`tests/gui/session.spec.ts` demonstrates this against a simulator that models screen-change latency, including a control showing the same steps fail without the session.
 
 ## 3. One-time setup (Windows machine with SAP GUI)
 
@@ -121,7 +121,7 @@ If the logon fails: **stop and fix the credentials before running again.** SAP c
 
 Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.env.<name>.local` (git-ignored, for secrets; template `.env.qa.local.example`), overridden by real environment variables (CI; PowerShell `$env:NAME = "value"`). Pick the file with `ENV=qa` (the default is `qa`). A value with `#`, `$` or spaces goes in double quotes (`SAP_PASSWORD="my#pass word"`) - an unquoted `#` starts a comment and silently cuts the value.
 
-**This table lists the SAP settings; [`.env.example`](../.env.example) is the exhaustive reference** - every variable the repo reads (including the `REMOTE_*`, Java/JACOB, Playwright and logging ones), each with what it is for, valid values, default, whether it is required, whether it is a secret, and where to find the value in SAP GUI. The README has the same list as the [Configuration reference](../README.md#configuration-reference) table; `features/framework-compliance.feature` fails when either drifts from the code.
+**This table lists the SAP settings; [`.env.example`](../.env.example) is the exhaustive reference** - every variable the repo reads (including the `REMOTE_*`, Java/JACOB, Playwright and logging ones), each with what it is for, valid values, default, whether it is required, whether it is a secret, and where to find the value in SAP GUI. The README has the same list as the [Configuration reference](../README.md#configuration-reference) table; `tests/gui/envDocs.spec.ts` fails when either drifts from the code.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -150,7 +150,6 @@ Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.en
 | `SAP_GUI_POWERSHELL` | path to `powershell.exe`; a 32-bit SAP GUI needs `C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe` | `powershell.exe` |
 | `SAP_GUI_POWERSHELL_SCRIPT_DIR` | folder with an approved (typically signed) `sap-gui-bridge.ps1` (`npm run doctor -- --print-bridge \| Out-File -Encoding ascii sap-gui-bridge.ps1`, then sign it): it is run as it is and `-ExecutionPolicy Bypass` is NOT passed. A copy that differs from this version's script is refused. Without it the bridge runs from a temp file with `-ExecutionPolicy Bypass` for that one process | |
 | `SAP_GUI_SIMULATOR` | `true` = use the built-in fake SAP (any OS) | `false` |
-| `SAP_GUI_REAL` | `true` = run only the `@real-sap` scenarios, on the real SAP GUI (`npm run test:sapgui` sets it) | `false` |
 | `SAP_SAMPLE_TCODE` | transaction used by sample test 02 | `SU3` |
 | `SAP_RUN_TEMPLATES` | `true` = run the `...TEMPLATE` tests against real SAP | `false` |
 
@@ -158,7 +157,7 @@ Settings come from `.env.<name>` (committed, **no secrets**), overridden by `.en
 
 ## 5. Writing tests
 
-Start from `features/sapgui-samples.feature` (the smallest samples as scenarios) and `features/examples/create-sales-order.template.feature` (a whole flow) with its page objects in `tests/sapgui/pages/`.
+Start from the sample specs in `tests/sapgui/` (`01_connect_and_login.spec.ts`, `02_open_transaction.spec.ts` - the smallest samples) and `tests/sapgui/03_create_sales_order.TEMPLATE.spec.ts` (a whole flow) with its page objects in `tests/sapgui/pages/`.
 
 **The rule of thumb: a test says *what* happens; a page object knows *where* (the ids); the framework handles *when* (waiting).**
 
@@ -374,7 +373,7 @@ test('order created in the UI shows up in SAP', async ({ page, sap }) => {
 
 ### Gherkin features (`playwright-bdd` 9.2.1)
 
-The same SAP can be driven from business-readable features. The vocabulary is in the package (`registerSapSteps`), so every project says it the same way; the sample features in `features/` run against the simulator.
+The same SAP can be driven from business-readable features. The vocabulary is in the package (`registerSapSteps`), so every project says it the same way; the sample features live in the consumer repos (in this family, `referenced-automation-ui-api`'s `features/sap/`) and run against the simulator there - this repo's own samples are the plain specs in `tests/sapgui/`.
 
 ```gherkin
 Scenario: The order number SAP reports can be used later
@@ -388,19 +387,19 @@ Scenario: The order number SAP reports can be used later
 ```
 
 ```ts
-// features/steps/steps.ts
-const { Given, When, Then } = createBdd(test);       // test = mergeTests(bddTest, sapGuiTest), see features/steps/fixtures.ts
+// in the consumer project: features/steps/steps.ts
+const { Given, When, Then } = createBdd(test);       // test = mergeTests(bddTest, sapGuiTest), see the consumer's features/steps/fixtures.ts
 registerDataSteps({ Given, Then });                   // from the UI package: variables, random data, dates, env
 registerSapSteps({ Given, When, Then });
 ```
 
-Every string in a step understands `{{placeholders}}` (`{{random:alnum(6)}}`, `{{date:+7d}}`, `{{env:X}}`, `{{uuid}}`, a saved value). A value remembered from the status bar is stored as `{{order}}` too, so in a project that also has the UI and API step libraries (see `referenced-automation-ui-api`) the next step can call an API or check a web page with it. `npm run test:bdd` runs only the features (not the ones tagged `@live`, which need the network). Steps that only this repo needs - the logon steps (`features/steps/logon.ts`) and the shopping cart steps (`features/steps/fiori.ts`) - live next to the shared ones in `features/steps/`; the README lists which behaviours are scenarios and which plain specs remain. Against a real SAP, delete the `sapGuiTransport` override in `features/steps/fixtures.ts` and set `SAP_GUI_MODE` / the `.env` files as for any other SAP test.
+Every string in a step understands `{{placeholders}}` (`{{random:alnum(6)}}`, `{{date:+7d}}`, `{{env:X}}`, `{{uuid}}`, a saved value). A value remembered from the status bar is stored as `{{order}}` too, so in a project that also has the UI and API step libraries (see `referenced-automation-ui-api`) the next step can call an API or check a web page with it. Against a real SAP, delete the `sapGuiTransport` override in the consumer's `features/steps/fixtures.ts` and set `SAP_GUI_MODE` / the `.env` files as for any other SAP test.
 
 ## 6. Converting recordings
 
 ```bash
 cp my_recording.vbs recordings/
-npm run convert              # -> features/my_recording.feature
+npm run convert              # -> tests/sapgui/my_recording.feature
 ```
 
 Review the generated header. It lists everything that needs a human. Add the assertion on the command line - `npm run convert -- --expect-text "Address" --expect-title "Standard Order" --expect-status "has been saved"` (any combination; `--expect-text` is repeatable) - or by hand afterwards.

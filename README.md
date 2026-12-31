@@ -40,33 +40,18 @@ npm test
 
 ## Verifying this repo's own tests
 
-`npm run test:smoke`, `test:framework`, `test:bdd` and `test:regression` generate the Gherkin features first (`bddgen`); the first three end with `scripts/min-executed.js`: the run **fails when fewer tests executed than expected** and prints how many were skipped and why (for example `skipped 8x: needs a JDK` - without a JDK the Java bridge scenarios in `features/sap-transports.feature` exercise nothing, and the run would otherwise look green). Parallelism: attach mode drives one SAP window, so `playwright.config.ts` runs one worker there (see [Parallel workers](#parallel-workers)).
+`npm test` runs this repo's plain Playwright specs; `npm run test:smoke` and `npm run test:framework` end with `scripts/min-executed.js`: the run **fails when fewer tests executed than expected** and prints how many were skipped and why (for example `skipped 8x: needs a JDK` - without a JDK the Java bridge specs in `tests/gui/javaBridge.spec.ts` exercise nothing, and the run would otherwise look green). Parallelism: attach mode drives one SAP window, so `playwright.config.ts` runs one worker there (see [Parallel workers](#parallel-workers)).
 
-Two things are tested, deliberately kept separate:
+### Where the tests live
 
-1. **`features/fiori-helpers.feature`** - `byControlId`/`waitForUI5Ready` against a small local fixture (`tests/support/fioriStyleFixture.html`) that mimics UI5's id-prefixing convention. Deterministic, no network dependency, no flake risk.
-2. **`features/fiori-cart.feature`** (`@regression @live`) - a real integration scenario against SAP's own publicly hosted [Shopping Cart SAPUI5 demo kit app](https://ui5.sap.com/test-resources/sap/m/demokit/cart/webapp/index.html) (credential-free, officially SAP-maintained - not a random third party). Every selector in `tests/support/FioriCartPage.ts` was confirmed against a live render before being written, not guessed from documentation. Its "Promoted Items" panel rotates contents between loads, so the scenario asserts the shape of the cart total, not one hardcoded value. `@live` marks a scenario that needs the network: `npm run test:bdd` leaves it out.
+This repo is a **utility repo** (feature relocation, 2026-12-31; the earlier BDD-only conversion is recorded in [`docs/BDD_CONVERSION.md`](docs/BDD_CONVERSION.md)): it ships the SAP GUI / Fiori functions, and its own tests are plain specs for those functions. What a person would recognise as SAP *behaviour* is written as Gherkin scenarios in the consumer repo **`referenced-automation-ui-api`** (`features/sap/`), whose steps import this package - features live in the consumer repos (api, ui, ui-api) only. The one BDD-era scenario that did not move or convert was the `@live` fiori-cart scenario against SAP's hosted demo app; it was dropped (its helper-level substance is covered by `tests/fioriPage.spec.ts` and by ui-api's SAP UI5 helper scenarios).
 
-### Where the behaviours live
-
-This repo is **BDD-only**: every test is a Gherkin scenario - there are no plain Playwright specs (the conversion is recorded in [`docs/BDD_CONVERSION.md`](docs/BDD_CONVERSION.md), and the utils framework audit fails if a plain spec comes back). What a person would recognise as SAP behaviour is written as scenarios in `features/*.feature` (plus the converter's output in `features/generated/`), with the steps in `features/steps/` and the per-scenario set-up (the simulator, the logon-marker folder, the shopping cart page) in `features/steps/fixtures.ts`. They run in the `bdd` project of `playwright.config.ts` - the only project - which is pinned to the built-in simulator; worker rules are the same as everywhere else (the simulator owns one SAP per worker, so `--workers=50%` is fine).
-
-| Feature | Tags | Behaviour |
-|---|---|---|
-| `features/sap-logon.feature` | `@sapgui @smoke` | a valid logon reaches SAP Easy Access; a wrong password is refused with SAP's message and the status bar says why; missing credentials are refused before SAP is touched and say where to put them; the password is not in the failure message; a second request to log on leaves a logged-on session alone; logging off returns to the logon screen |
-| `features/sap-sales-order.feature` | `@sapgui @smoke` | create, read back and clean up sales orders (VA01 / VA02, the status bar) |
-| `features/sap-test-data.feature` | `@sapgui @regression` | unique and remembered test data |
-| `features/fiori-cart.feature` | `@regression @live` | adding an item to the SAPUI5 shopping cart updates the total (network needed) |
-
-The framework's own behaviour - library classes against purpose-built fakes, the converter, the transports, the drift guards - is tested by scenarios too, through internal step vocabularies (`features/steps/internal-*.ts`, `converter.ts`, `compliance.ts`) whose steps call the same library code the old plain specs called:
-
-- **Drift guards and documentation checks**: `features/framework-compliance.feature` (this README, `.env.example` and the code agree) and the converter drift scenarios in `features/vbs-converter.feature` (the committed generated features in `features/generated/` are exactly what the converter produces).
-- **The converter and recorder**: `features/vbs-converter.feature` (parser, generator, page objects, assertions, secrets, encodings, member paths, the no-assertion guard).
-- **Library classes and functions against purpose-built fakes**: `features/sap-session.feature` and `sap-session-behaviour.feature` (session waiting, pop-up handlers, `home()`, journal, grid/tree/table helpers, connection and reuse modes), `sap-locators.feature`, `screen-contracts.feature`, `conformance.feature`, `sap-hardening.feature`, `sap-logon-protection.feature`, `sap-test-data-lifecycle.feature`, `insights.feature`, `sap-secrets.feature`, `sap-user-pool.feature`.
-- **The step vocabulary itself**: `features/sap-steps-selftest.feature`, whose scenarios run small nested suites that drive the reusable steps and assert on the nested results.
-- **Transport and bridge internals**: `features/sap-transports.feature` (process, remote and Java bridges against stand-ins; the Java scenarios skip without a JDK).
-- **Fiori helpers**: `features/fiori-helpers.feature` (`byControlId` and `waitForUI5Ready` against the local fixture).
-- **The samples**: `features/sapgui-samples.feature` (the getting-started samples as scenarios) and the worked examples in `features/examples/` (documentation; they do not run).
+- **Library classes and functions against purpose-built fakes** (`tests/gui/`): session waiting, pop-up handlers, `home()`, journal, grid/tree/table helpers, connection and reuse modes (`session.spec.ts`, `behaviour.spec.ts`, `connection.spec.ts`, `context.spec.ts`, `idle.spec.ts`, `fallback.spec.ts`, `screenHints.spec.ts`), the locator engine (`locator.spec.ts`), screen contracts (`contract.spec.ts`), transport conformance (`conformance.spec.ts`), hardening rules (`hardening.spec.ts`), logon and its protection (`logon.spec.ts`, `logonGuard.spec.ts`, `loggedInSap.spec.ts`), test data (`data*.spec.ts`), insights (`insights*.spec.ts`), secrets (`secrets.spec.ts`), the user pool (`pool.spec.ts`) and the step vocabulary itself (`steps.spec.ts`).
+- **The converter and recorder** (`tests/gui/`): parser, generator, page objects, assertions, secrets, encodings, member paths, the no-assertion guard (`parser.spec.ts`, `generator.spec.ts`, `pageobjects.spec.ts`, `converterAssertions.spec.ts`, `converterSecrets.spec.ts`, `noAssertion.spec.ts`, `memberPath.spec.ts`, `recordingEncoding.spec.ts`, `endToEnd.spec.ts`).
+- **Drift guards and documentation checks**: `tests/gui/envDocs.spec.ts` (this README, `.env.example` and the code agree) and `tests/gui/generatedFeatures.spec.ts` - the converter's committed generated feature examples in `tests/gui/generated/` (non-executed artefacts) are exactly what the converter produces from the committed recordings, byte-for-byte.
+- **Transport and bridge internals** (`tests/gui/`): process, remote and Java bridges against stand-ins (`processTransport.spec.ts`, `remoteTransport.spec.ts`, `remoteSelection.spec.ts`, `javaBridge.spec.ts`; the Java specs skip without a JDK).
+- **Fiori helpers**: `tests/fioriPage.spec.ts` - `byControlId`/`waitForUI5Ready` against a small local fixture (`tests/support/fioriStyleFixture.html`) that mimics UI5's id-prefixing convention. Deterministic, no network dependency, no flake risk.
+- **The samples** (`tests/sapgui/`): the getting-started specs (logon, a transaction, the worked example) - they drive a real SAP GUI under `npm run test:sapgui`, or the built-in simulator under `npm run try:simulator`, and skip when neither is available.
 
 ## Environments
 
@@ -74,7 +59,7 @@ Same `.env.<name>` + `ENV=<name>` pattern as the rest of this family (see `refer
 
 ## Configuration reference
 
-Every environment variable this repo reads, in the order of [`.env.example`](.env.example) - which is the full reference: for each variable it says what it is for, valid values, the default, whether it is required, whether it is a secret and where to find the value in SAP GUI. `features/framework-compliance.feature` fails when this table, `.env.example` and the code disagree.
+Every environment variable this repo reads, in the order of [`.env.example`](.env.example) - which is the full reference: for each variable it says what it is for, valid values, the default, whether it is required, whether it is a secret and where to find the value in SAP GUI. `tests/gui/envDocs.spec.ts` fails when this table, `.env.example` and the code disagree.
 
 Settings are looked up in this order (the first one found wins): a real environment variable (PowerShell: `$env:NAME = "value"`, undo with `Remove-Item Env:NAME`) -> `.env.<ENV>.local` (git-ignored, **secrets**; template: [`.env.qa.local.example`](.env.qa.local.example)) -> `.env.<ENV>` (committed, no secrets) -> `.env`. `ENV` picks the files (default `qa`). A value with `#`, `$` or spaces must be in double quotes (`SAP_PASSWORD="my#pass word"`): an unquoted `#` starts a comment and cuts the password. The logger variables (`LOG_*`) are read from the real environment only.
 
@@ -144,8 +129,7 @@ Settings are looked up in this order (the first one found wins): a real environm
 | `REMOTE_DB_PROVIDER` | Database provider for steps that run SQL on the host. | (none) | No | no |
 | `REMOTE_DB_CONNECTION_STRING` | Connection string for SQL on the host. | (none) | No | **yes** |
 | `SAP_GUI_SIMULATOR` | Run against the built-in fake SAP instead of a real one, on any OS (what `npm run try:simulator` sets). | false | No | no |
-| `SAP_GUI_REAL` | Run only the scenarios tagged `@real-sap`, against the real SAP GUI (`npm run test:sapgui` sets it; real environment only). | false | No | no |
-| `SAP_SAMPLE_TCODE` | The transaction the second sample scenario in features/sapgui-samples.feature opens. | SU3 | No | no |
+| `SAP_SAMPLE_TCODE` | The transaction the second sample spec in tests/sapgui (02_open_transaction.spec.ts) opens. | SU3 | No | no |
 | `SAP_RUN_TEMPLATES` | Also run the sample tests marked TEMPLATE / EXAMPLE (03_create_sales_order, 04_example_every_feature) against a REAL SAP. | false | No | no |
 | `WORKERS` | How many Playwright workers run in parallel. | Playwright's own (half the CPUs); 1 in attach mode | No | no |
 | `RETRIES` | How often a failed test is retried. | 0 locally, 2 in CI (when CI is set) | No | no |
@@ -278,7 +262,7 @@ When you are done experimenting, run `npm ci` to go back to what the registry pr
 
 Same as the other repos in this family: VS Code prompts for recommended extensions on open; IntelliJ/WebStorm ships ESLint/Prettier wired in plus an `npm: test` run configuration.
 
-**Gherkin step navigation (VS Code).** Ctrl/Cmd-click on a step in a `.feature` file opens its definition when the official *Cucumber* extension (`cucumberopen.cucumber-official`, recommended when you open the folder) knows where the steps are. `.vscode/settings.json` tells it (`cucumber.glue`): this repo's `features/steps`, the SAP vocabulary in `src/gui/steps.ts` and the data steps compiled into the `@automation/referenced-automation-ui` package. Without that setting the extension reads only `features/`, so the shared steps ("I click the button ...") show as undefined and do not open anything. If *Cucumber (Gherkin) Full Support* (`alexkrechik.cucumberautocomplete`) is also installed, disable it for this workspace so the two do not both answer. Run `npm ci` first (the packaged steps are read from `node_modules`) and reload the window once after changing the setting.
+**Gherkin step navigation (VS Code).** Ctrl/Cmd-click on a step in a `.feature` file opens its definition when the official *Cucumber* extension (`cucumberopen.cucumber-official`, recommended when you open the folder) knows where the steps are. `.vscode/settings.json` tells it (`cucumber.glue`): the SAP vocabulary in `src/gui/steps.ts` and the data steps compiled into the `@automation/referenced-automation-ui` package. (This repo holds no features of its own since the feature relocation - they live in the consumer repos, which point the extension at their own `features/steps` as well.) Without that setting the extension reads only `features/`, so the shared steps ("I click the button ...") show as undefined and do not open anything. If *Cucumber (Gherkin) Full Support* (`alexkrechik.cucumberautocomplete`) is also installed, disable it for this workspace so the two do not both answer. Run `npm ci` first (the packaged steps are read from `node_modules`) and reload the window once after changing the setting.
 
 ## Classic SAP GUI: recordings to Playwright
 
@@ -308,15 +292,15 @@ npm run try:simulator            # runs the @sapgui sample scenarios against the
 2. **Say where SAP is.** Edit `.env.qa` (or `dev`/`stage`): set `SAP_GUI_CONNECTION_NAME` to the entry exactly as it appears in SAP Logon (e.g. `QA1 - ERP Quality`), `SAP_CLIENT`, `SAP_USER`. Then create **`.env.qa.local`** (git ignores it) containing only the secret: `SAP_PASSWORD=your-password`. `SAP_GUI_MODE=open` makes the test open that connection itself (and start SAP Logon if it isn't running); `attach` instead uses a SAP Logon window you already have open and logged in.
 3. **Check the machine:** `npm run build && npm run doctor`. It does what the tests will do (opens the connection in `open` mode, or attaches in `attach` mode) and each line says OK or FAIL and what to fix.
 4. **Run the first sample:** `npm run test:sapgui -- -g "logs on and lands on SAP Easy Access"` - it logs on and checks it landed on SAP Easy Access. If it passes, the connection, credentials and scripting setup are all correct. Run `ENV=dev npm run test:sapgui` to use `.env.dev` instead.
-5. **Run the rest:** `npm run test:sapgui` (the second sample opens the transaction in `SAP_SAMPLE_TCODE`; the create-sales-order template lives in `features/examples/` as documentation - adapt a copy into `features/` to run it).
+5. **Run the rest:** `npm run test:sapgui` (the second sample opens the transaction in `SAP_SAMPLE_TCODE`; the create-sales-order template is `tests/sapgui/03_create_sales_order.TEMPLATE.spec.ts` - adapt it and set `SAP_RUN_TEMPLATES=true` to run it).
 
-**The sample scenarios** are the pattern to copy:
+**The sample specs** are the pattern to copy:
 
 | File | Shows |
 |---|---|
-| `features/sapgui-samples.feature` | the smallest samples as scenarios: log on and land on SAP Easy Access (the `I am logged on to SAP` step logs on for you; read a window title; check a control exists), and open the transaction named by `SAP_SAMPLE_TCODE`, reading the status bar and configuring from `.env` |
-| `features/examples/create-sales-order.template.feature` + `tests/sapgui/pages/` | a business flow template: ids in one place (page objects), label/tooltip locators, table-control cells, a pop-up handler, evidence, a retrying status-bar assertion - documentation: copy it into `features/` and adapt it to run |
-| `features/examples/every-feature.feature` | a heavily commented example of every feature: logon, `getByLabel` / `getByText` / `getByTooltip`, a locator by id, `setText`, `press`, `sendVKey`, the status bar, `toExist` with its "on the screen now" diagnostics, evidence, cleanup registration, and which `.env` setting each part relies on - documentation: it does not run as a test |
+| `tests/sapgui/01_connect_and_login.spec.ts` + `tests/sapgui/02_open_transaction.spec.ts` | the smallest samples: log on and land on SAP Easy Access (the `loggedInSap` fixture logs on for you; read a window title; check a control exists), and open the transaction named by `SAP_SAMPLE_TCODE`, reading the status bar and configuring from `.env` |
+| `tests/sapgui/03_create_sales_order.TEMPLATE.spec.ts` + `tests/sapgui/pages/` | a business flow template: ids in one place (page objects), label/tooltip locators, table-control cells, a pop-up handler, evidence, a retrying status-bar assertion - switched off until you adapt it (`SAP_RUN_TEMPLATES=true`) |
+| `tests/sapgui/04_example_every_feature.spec.ts` | a heavily commented example of every feature: logon, `getByLabel` / `getByText` / `getByTooltip`, a locator by id, `setText`, `press`, `sendVKey`, the status bar, `toExist` with its "on the screen now" diagnostics, evidence, cleanup registration, and which `.env` setting each part relies on - it runs against the built-in simulator, or against a real SAP with `SAP_RUN_TEMPLATES=true` |
 
 **Which fixture?** `sap` is the connection as it is: with `SAP_GUI_MODE=open` the **logon screen**. `loggedInSap` is the same session, logged on first when SAP shows the logon screen and left alone when you are already in (it is part of the package's own `sapGuiTest`, so a generated test can use it). Tests you write by hand almost always want `loggedInSap`; a recording of the logon wants `sap`.
 
@@ -378,10 +362,10 @@ In PowerShell an environment variable is set with `$env:NAME = "value"` and remo
    Copy-Item C:\Temp\sap\my_recording.vbs recordings\
    npm run convert -- --expect-text "Address" --expect-status "has been saved"
    # or one file, spelled out:
-   node dist/cli/convertVbs.js recordings\my_recording.vbs --out features --expect-text "Address" --strict
+   node dist/cli/convertVbs.js recordings\my_recording.vbs --out tests/sapgui --expect-text "Address" --strict
    ```
    `--expect-text <text>` (repeatable) checks that a text is on the screen at the end, `--expect-title <regex>` the window title, `--expect-status <regex>` the status bar; use any combination. See [Convert a recording](#convert-a-recording).
-7. **Edit** `features/my_recording.feature`: the values the recording typed are in the recorded steps themselves (secrets and settings read `{{env:SAP_PASSWORD}}`-style placeholders - never the recorded password), and every control id is in the step that uses it; the `#` header comments list anything the converter could not convert (as `# TODO(converter)` lines quoting the original). If you did not pass an `--expect-*` option, the feature ends with a step that fails on purpose (`the converted recording has no assertion yet`) - replace it with a real check, e.g. `Then the text "Address" is on the screen`.
+7. **Edit** `tests/sapgui/my_recording.feature`: the values the recording typed are in the recorded steps themselves (secrets and settings read `{{env:SAP_PASSWORD}}`-style placeholders - never the recorded password), and every control id is in the step that uses it; the `#` header comments list anything the converter could not convert (as `# TODO(converter)` lines quoting the original). If you did not pass an `--expect-*` option, the feature ends with a step that fails on purpose (`the converted recording has no assertion yet`) - replace it with a real check, e.g. `Then the text "Address" is on the screen`.
 8. **Run ONE test.** Use forward slashes - a Windows backslash path gives `No tests found` - or select by title with `-g`:
    ```powershell
    npm run test:sapgui -- -g "recorded: my_recording"
@@ -416,9 +400,9 @@ The recording can be saved in any encoding the Record and Playback dialog offers
 ```bash
 npm run build
 cp ~/Documents/SAP/SAP\ GUI/my_recording.vbs recordings/
-npm run convert                                   # recordings/*.vbs -> features/*.feature (already runs with --strict)
+npm run convert                                   # recordings/*.vbs -> tests/sapgui/*.feature (already runs with --strict)
 # or one file, with options:
-node dist/cli/convertVbs.js recordings/my_recording.vbs --out features --strict --expect-status "has been saved"
+node dist/cli/convertVbs.js recordings/my_recording.vbs --out tests/sapgui --strict --expect-status "has been saved"
 ```
 
 **A converted test has no assertion** - a recording only performs actions, so left alone it would pass whenever SAP does not throw. Give it one or more of:
@@ -429,7 +413,7 @@ node dist/cli/convertVbs.js recordings/my_recording.vbs --out features --strict 
 
 Any combination works. Without one of them the file says so in its header comments, ends with a `# TODO(converter): no assertion` comment and a step that **fails the scenario** until you replace it with a check of the business result (`--allow-no-assertion` leaves that step out, for spikes). `--strict` accepts any of the three as the assertion. `npm run convert`, `convert:pages` and `convert:data` pass `--strict`, which exits 1 when something could not be converted (control flow, unsupported lines); the note that a password was replaced by an environment read does not count against it.
 
-**The recorded steps are always available.** Every generated feature uses the package's recorded-steps vocabulary (`registerRecordedSapSteps`, registered next to `registerSapSteps` in this repo's `features/steps/steps.ts`), so a step you add by hand - `Then the text "Address" is on the screen` - works with no imports to manage.
+**The recorded steps are always available.** Every generated feature uses the package's recorded-steps vocabulary (`registerRecordedSapSteps`, registered next to `registerSapSteps` in the consumer's step layer - in this family, `referenced-automation-ui-api`'s `features/steps/`), so a step you add by hand - `Then the text "Address" is on the screen` - works with no imports to manage.
 
 **Which session fixture?** `--fixture sap|loggedInSap|auto` (default `auto`). A recording made **while logged on** (it starts with the command field, no logon screen) would start on the logon screen with `sap` in `SAP_GUI_MODE=open` and fail to find the command field - so `auto` records `session: loggedInSap` in the feature's header and makes the first step `Given I am logged on to SAP` for a recording without logon steps, and records `session: sap` (no logon step) for one that contains them (typing into the client / user / password / language fields of the logon screen, or into a password field before anything else was typed in SAP). `--fixture` overrides the guess; `--fixture loggedInSap` on a recording that logs on itself is reported as something to fix (it fails `--strict`).
 
@@ -446,7 +430,7 @@ And I press the Enter key
 And I set the property "columns.elementAt(1).width" of the control "wnd[0]/usr/tblSAPMV45ATCTRL_U_ERF_AUFTRAG" to "18"
 ```
 
-See [`examples/va01_create_order.vbs`](examples/va01_create_order.vbs) and the feature generated from it, [`features/generated/va01_create_order.feature`](features/generated/va01_create_order.feature).
+See [`examples/va01_create_order.vbs`](examples/va01_create_order.vbs) and the feature generated from it, [`tests/gui/generated/va01_create_order.feature`](tests/gui/generated/va01_create_order.feature) (kept as a non-executed artefact, guarded byte-for-byte by `tests/gui/generatedFeatures.spec.ts`).
 
 Options: `--out`, `--param <id-regex>=<ENV_VAR>` (read a field from the environment), `--tag`, `--keep-session-prefix`, `--no-line-comments`, `--expect-text <text>` (repeatable), `--expect-title <regex>`, `--expect-status <regex>`, `--fixture sap|loggedInSap|auto`, `--allow-no-assertion`, `--strict` (exit 1 if anything needs a human - use it in CI). `--test-import`, `--expect-import` and `--inline` are still accepted but no longer change the feature output (they belonged to the old spec output). Add options after `--`: `npm run convert -- --expect-text "Address"`.
 
@@ -461,7 +445,7 @@ A recording has **no waits**: it works when you record it (you were slow), and f
 - a real failure tells you what **is** on the screen (nearest id that exists, what it contains, the status bar text) so the recording can be repaired without opening SAP. An assertion on a control that is not there (`toExist`, `toHaveText`, `toContainText`, `toBeEditable`, `toBeChecked`) does the same: it appends `On the screen now (wnd[0]): title ..., status bar ..., texts (N): ...` - up to 25 labels, buttons, tabs and menu entries with their ids, the closest matches to what you asked for (`Closest to "Address": "Addresses" (wnd[0]/usr/lblADDR)`), and the pop-up (`wnd[1]`) when one is in front. Passwords and the values of input fields are never listed;
 - every step is logged like the rest of the framework (worker + correlation id, timings), **passwords masked**.
 
-`features/sap-session.feature` proves this against a simulated SAP that models screen-change latency, and includes a *negative control*: the same steps without the session fail.
+`tests/gui/session.spec.ts` proves this against a simulated SAP that models screen-change latency, and includes a *negative control*: the same steps without the session fail.
 
 ### What is converted, and what is not
 
@@ -522,7 +506,7 @@ When SAP GUI is installed only on a remote Windows desktop host that you reach b
 `FakeSapGui` / `createSampleSapSystem()` is an in-memory SAP with a logon -> VA01 -> save flow. `tests/gui/sapFakeTest.ts` wires it into a `test`, so a conversion can be executed on any machine:
 
 ```bash
-node dist/cli/convertVbs.js examples/va01_create_order.vbs --out features/generated --expect-status "has been saved"   # a recording made while logged on: examples/va01_logged_on.vbs
+node dist/cli/convertVbs.js examples/va01_create_order.vbs --out tests/gui/generated --expect-status "has been saved"   # a recording made while logged on: examples/va01_logged_on.vbs
 npm run test:framework
 ```
 
