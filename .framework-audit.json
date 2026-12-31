@@ -1,4 +1,5 @@
 {
+  "bddOnly": false,
   "ignore": [
     {
       "rule": "ci-security-nonblocking",

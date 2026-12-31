@@ -18,8 +18,9 @@ This repo is one of the three **utility repos** in the `referenced-automation-*`
 (`utils`, `sap`, `sas`): it ships functions (SAP GUI automation, the Fiori helpers, the
 VBScript converter) that the consumer repos import. **BDD features live only in the
 consumer repos** (`api`, `ui`, `ui-api`); SAP/SAS behaviour scenarios live in `ui-api`
-(`features/sap/`, steps importing this package). This repo has no `.feature` files and
-no playwright-bdd wiring.
+(the `sap-*.feature` scenarios there, steps importing this package). This repo has no
+`.feature` files and no playwright-bdd wiring. Its utility status is declared
+explicitly (`"bddOnly": false` in `.framework-audit.json`).
 
 - New tests for this repo's own functions are plain Playwright `*.spec.ts` unit specs
   under `tests/` (the model `utils` has always used). Do not add a `.feature` file here.
